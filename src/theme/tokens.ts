@@ -88,6 +88,10 @@ export const size = {
   barMax: 96,
   barColumn: 28,
   barLabel: 96,
+  dateColumn: 32,
+  gridCellMax: 26,
+  gridLabel: 28,
+  gridSwatch: 12,
   statTile: 120,
 } as const;
 

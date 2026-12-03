@@ -4,44 +4,28 @@ import { StyleSheet, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
 import { SearchField } from '@/components/SearchField';
-import { SessionCard } from '@/components/SessionCard';
 import { SyncSummary } from '@/components/SyncSummary';
-import { Button, Card, Chip, Icon, SectionTitle, TabScreen, Txt } from '@/components/ui';
+import { Button, Chip, TabScreen, Txt } from '@/components/ui';
 import { CategoryFilterSheet } from '@/features/sessions/CategoryFilterSheet';
 import { DateRangeSheet } from '@/features/sessions/DateRangeSheet';
-import { formatDuration } from '@/features/sessions/formState';
+import { DraftList } from '@/features/sessions/DraftList';
 import {
   formatRange,
   hasActiveFilters,
   NO_FILTERS,
   type HistoryFilters,
 } from '@/features/sessions/historyFilter';
+import { HistoryList } from '@/features/sessions/HistoryList';
 import {
   useCategories,
   useDeletedSessions,
   useDrafts,
   useSessionRows,
-  type SessionRow,
 } from '@/features/sessions/queries';
-import { resumeDraft } from '@/features/sessions/resume';
-import { formatDay } from '@/lib/dates';
 import { syncNow } from '@/sync/worker';
-import { size, space } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 
 const SEARCH_DELAY_MS = 250;
-
-type DayGroup = { date: string; sessions: SessionRow[] };
-
-// Rows arrive sorted by training date, so a single pass groups them by day.
-function groupByDay(rows: SessionRow[]): DayGroup[] {
-  const groups: DayGroup[] = [];
-  for (const row of rows) {
-    const last = groups[groups.length - 1];
-    if (last && last.date === row.trainingDate) last.sessions.push(row);
-    else groups.push({ date: row.trainingDate, sessions: [row] });
-  }
-  return groups;
-}
 
 export default function HistoryScreen() {
   // What is typed, and what the list is actually filtered by. The list waits a
@@ -62,7 +46,6 @@ export default function HistoryScreen() {
   const drafts = useDrafts();
   const deletedCount = useDeletedSessions().length;
   const categories = useCategories();
-  const groups = groupByDay(rows);
 
   const filtering = hasActiveFilters(filters);
   const categoryLabel =
@@ -104,6 +87,9 @@ export default function HistoryScreen() {
           {filtering || text.trim() !== '' ? (
             <Button title="Clear all" variant="quiet" onPress={clearAll} />
           ) : null}
+          {deletedCount > 0 ? (
+            <Chip label={`Deleted · ${deletedCount}`} icon="delete-outline" onPress={() => router.push('/deleted')} />
+          ) : null}
         </View>
         {filtering ? (
           <Txt variant="caption" color="textSecondary">
@@ -112,90 +98,27 @@ export default function HistoryScreen() {
         ) : null}
       </View>
 
-      {showDrafts ? (
-        <View>
-          <SectionTitle title="Drafts" />
-          <View style={styles.list}>
-            {drafts.map((draft) => {
-              const category = categories.find((c) => c.id === draft.form.categoryId)?.name;
-              const title = draft.form.trainingFocus.trim() || category || 'Untitled draft';
-              const meta = [
-                draft.isEdit ? 'Unsaved changes' : null,
-                category,
-                formatDuration(draft.form.durationMinutes) || null,
-              ].filter(Boolean);
-              return (
-                <Card
-                  key={draft.sessionId}
-                  bordered
-                  onPress={() => resumeDraft(draft)}
-                  accessibilityLabel={`Resume draft: ${title}`}
-                >
-                  <View style={styles.draftRow}>
-                    <View style={styles.flex}>
-                      <Txt variant="label" numberOfLines={1}>
-                        {title}
-                      </Txt>
-                      <Txt variant="caption" color="textSecondary">
-                        {[formatDay(draft.form.trainingDate), ...meta].join(' · ')}
-                      </Txt>
-                    </View>
-                    <Txt variant="bodySm" color="accent">
-                      Resume
-                    </Txt>
-                  </View>
-                </Card>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
+      {showDrafts ? <DraftList drafts={drafts} categories={categories} /> : null}
 
-      {groups.length === 0 && filtering ? (
+      {rows.length === 0 && filtering ? (
         <EmptyState
           message="No sessions match these filters."
           action={{ label: 'Clear filters', onPress: clearAll }}
         />
       ) : null}
 
-      {groups.length === 0 && !filtering && !showDrafts ? (
+      {rows.length === 0 && !filtering && !showDrafts ? (
         <EmptyState
           message="Your sessions will appear here, grouped by training day."
           action={{ label: 'Log a session', onPress: () => router.push('/log') }}
         />
       ) : null}
 
-      {groups.map((group) => (
-        <View key={group.date}>
-          <View style={styles.dayHeader}>
-            <Txt variant="section">{formatDay(group.date)}</Txt>
-            <Txt variant="caption" color="textSecondary">
-              {group.sessions.length} {group.sessions.length === 1 ? 'session' : 'sessions'}
-            </Txt>
-          </View>
-          <View style={styles.list}>
-            {group.sessions.map((s) => (
-              <SessionCard
-                key={s.id}
-                session={s}
-                onPress={() => router.push({ pathname: '/session/[id]', params: { id: s.id } })}
-                onRetry={() => void syncNow()}
-              />
-            ))}
-          </View>
-        </View>
-      ))}
-
-      {deletedCount > 0 && !filtering ? (
-        <Card onPress={() => router.push('/deleted')} accessibilityLabel="Open recently deleted sessions">
-          <View style={styles.deletedRow}>
-            <Txt variant="bodySm" color="textSecondary" style={styles.flex}>
-              {`Recently deleted · ${deletedCount}`}
-            </Txt>
-            <Icon name="chevron-right" size={size.iconLg} />
-          </View>
-        </Card>
-      ) : null}
+      <HistoryList
+        rows={rows}
+        onOpen={(id) => router.push({ pathname: '/session/[id]', params: { id } })}
+        onRetry={() => void syncNow()}
+      />
 
       <CategoryFilterSheet
         visible={categorySheet}
@@ -215,16 +138,6 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   controls: { gap: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
-  list: { gap: space.md },
-  dayHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    marginBottom: space.md,
-  },
-  draftRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  deletedRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
 });

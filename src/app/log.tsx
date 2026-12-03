@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, StackScreen, Txt } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Button, Icon, StackScreen, Txt } from '@/components/ui';
 import { type DetailKey } from '@/features/sessions/detailSections';
 import { DetailToolbar } from '@/features/sessions/DetailToolbar';
 import { canSave, emptyForm, type SessionForm } from '@/features/sessions/formState';
-import { getDraft, saveSession } from '@/features/sessions/repo';
+import { deleteDraft, getDraft, saveSession } from '@/features/sessions/repo';
 import { SessionEditor } from '@/features/sessions/SessionEditor';
 import { useDraftAutosave } from '@/features/sessions/useDraftAutosave';
 import { todayKey } from '@/lib/dates';
@@ -30,6 +31,7 @@ export default function LogSessionScreen() {
   const [openSection, setOpenSection] = useState<DetailKey | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keyboardVisible = useKeyboardVisible();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   useEffect(() => {
     if (!draftId) return;
@@ -88,6 +90,15 @@ export default function LogSessionScreen() {
   };
 
   const draftSaved = autosave.savedAt !== null;
+  const hasDraft = draftSaved || draftId === sessionId;
+
+  const discard = async () => {
+    setConfirmingDelete(false);
+    // Stop first, so a late autosave can't bring the draft back.
+    autosave.stop();
+    await deleteDraft(sessionId);
+    router.back();
+  };
 
   // While typing, the keyboard owns the bottom of the screen. If a detail section
   // is open it gets the Next / Done bar; otherwise no footer.
@@ -132,12 +143,24 @@ export default function LogSessionScreen() {
     <StackScreen
       title="Log session"
       headerRight={
-        draftSaved ? (
+        hasDraft ? (
           <View style={styles.saved}>
-            <View style={styles.savedDot} />
-            <Txt variant="caption" color="textSecondary">
-              Draft saved
-            </Txt>
+            {draftSaved ? (
+              <>
+                <View style={styles.savedDot} />
+                <Txt variant="caption" color="textSecondary">
+                  Draft saved
+                </Txt>
+              </>
+            ) : null}
+            <Pressable
+              onPress={() => setConfirmingDelete(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Delete draft"
+              hitSlop={space.md}
+            >
+              <Icon name="delete-outline" size={size.iconLg} />
+            </Pressable>
           </View>
         ) : null
       }
@@ -151,6 +174,15 @@ export default function LogSessionScreen() {
           onOpenSection={setOpenSection}
         />
       ) : null}
+      <ConfirmDialog
+        visible={confirmingDelete}
+        title="Delete this draft?"
+        message="It hasn't been saved as a session, so it can't be restored."
+        confirmLabel="Delete"
+        destructive
+        onCancel={() => setConfirmingDelete(false)}
+        onConfirm={() => void discard()}
+      />
     </StackScreen>
   );
 }
