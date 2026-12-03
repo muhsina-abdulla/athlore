@@ -239,3 +239,35 @@ export const syncMeta = sqliteTable('sync_meta', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 });
+
+// ---------- Body ----------
+// Not synced yet (see docs/roadmap.md).
+
+// An injury or limitation the athlete is working around, such as "left shoulder: avoid
+// overhead pressing". Plans read the active ones. Ending one keeps it, with an end date.
+export const limitations = sqliteTable('limitations', {
+  id: text('id').primaryKey(),
+  area: text('area').notNull(),
+  // JSON array of muscle groups to spare, from the exercise list's groups (MUSCLE_GROUPS).
+  muscleGroups: text('muscle_groups'),
+  avoid: text('avoid'),
+  note: text('note'),
+  since: text('since').notNull(), // YYYY-MM-DD
+  endedOn: text('ended_on'), // YYYY-MM-DD, set when it no longer applies
+  ...timestamps,
+});
+
+// ---------- Coaches ----------
+// Not synced yet (see docs/roadmap.md).
+
+// Coaches to pick from when recording feedback. A session still stores the chosen names
+// as text (sessions.coachName, comma separated), so nothing here changes a saved session.
+export const coaches = sqliteTable(
+  'coaches',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('coaches_name_idx').on(sql`lower(${t.name})`)],
+);

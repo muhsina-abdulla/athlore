@@ -6,6 +6,8 @@ import m0001 from './0001_small_magus.sql';
 import m0002 from './0002_rename_session_type_tables.sql';
 import m0003 from './0003_clean_the_leader.sql';
 import m0004 from './0004_goals_and_milestones.sql';
+import m0005 from './0005_limitations.sql';
+import m0006 from './0006_coaches.sql';
 
   export default {
     journal,
@@ -14,7 +16,9 @@ import m0004 from './0004_goals_and_milestones.sql';
 m0001,
 m0002,
 m0003,
-m0004
+m0004,
+m0005,
+m0006
     }
   }
   
