@@ -6,6 +6,7 @@ import { DetailSection } from '@/components/DetailSection';
 import { TextField } from '@/components/TextField';
 import { Card, Chip, Icon, Stars, Txt } from '@/components/ui';
 import { DEFAULT_CATEGORIES, DEFAULT_SESSION_TYPES } from '@/db/defaults';
+import { CoachPicker } from '@/features/coaches/CoachPicker';
 import {
   DETAIL_SECTIONS,
   sectionPreview,
@@ -166,12 +167,7 @@ export function SessionEditor({ form, onChange, openSection, onOpenSection }: Se
     if (section.key === 'coachFeedback') {
       return (
         <>
-          <TextField
-            label="Coach"
-            value={form.coachName}
-            onChangeText={(coachName) => onChange({ coachName })}
-            returnKeyType="done"
-          />
+          <CoachPicker value={form.coachName} onChange={(coachName) => onChange({ coachName })} />
           {/* The keyboard opens here: the feedback is what you came to write. */}
           <TextField
             label="Feedback"
