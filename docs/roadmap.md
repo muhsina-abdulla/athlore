@@ -17,7 +17,7 @@ The roadmap describes the planned direction of the project rather than fixed dea
 
 Build the foundation for recording and reviewing MMA training.
 
-- [ ] Google authentication
+- [x] Google authentication
 - [ ] Training session creation
 - [ ] Session editing
 - [ ] Multiple sessions per training day

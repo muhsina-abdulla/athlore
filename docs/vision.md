@@ -49,6 +49,12 @@ My training history should be useful when deciding what to revisit, what areas m
 
 Athlore should support my decision-making, not replace my coaches or make training decisions for me.
 
+## Keep effort minimal
+
+Athlore is only useful if I keep using it, and I'll only keep using it if logging takes almost no effort.
+
+Every feature should reduce typing and taps: fill in what is already known, offer one-tap choices, and turn plans and AI output into drafts I only need to confirm. Writing in detail must always stay possible for the days I want to.
+
 ## Long-term direction
 
 Athlore is being built around my own MMA training first.

@@ -113,3 +113,14 @@ The technology choices may evolve as the project develops.
 
 ```bash
 npm install
+```
+
+To use sign-in and sync, copy `.env.example` to `.env` and fill in the Supabase URL and key. Without it the app runs on the phone alone.
+
+### Run
+
+```bash
+npx expo start
+```
+
+On an Android emulator, use `npx expo start --localhost` so Google sign-in can return to the app, then press `a`. See [Build and run](docs/architecture.md#build-and-run) for the full steps.

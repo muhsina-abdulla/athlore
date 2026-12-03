@@ -247,10 +247,14 @@ The code is in `src/sync/`. The engine (`engine.ts`) is plain logic that talks t
 - The service-role key is used only by the migration script. It never goes in the app.
 - The Supabase session is kept in the phone's SQLite through `expo-sqlite/localStorage` (Supabase's own current Expo guide does the same).
 - The Google OAuth client (a **Web application** client) lives in Google Cloud and is entered in the Supabase dashboard under Authentication > Providers > Google. Its authorized redirect URI is Supabase's callback URL. No Google keys are in the app.
-- Supabase Authentication > URL Configuration must allow the address the app returns to: `exp://**` for Expo Go and `athlore://**` for a built app.
+- Supabase Authentication > URL Configuration must allow the address the app returns to: `exp://**` for Expo Go and `athlore://**` for a built app. In testing, Supabase still replaced an `exp://` address whose host is a network IP (`192.168.x.x`, `10.x.x.x`) with an `athlore:` address, while `exp://127.0.0.1` was accepted. So Expo Go sign-in needs `--localhost` (see Build and run).
 
 ## Build and run
 
 - Development: `npx expo start` and open the project in Expo Go (the installed Expo Go must match the SDK).
+- Android emulator, including sign-in:
+  1. Start the emulator: `~/Library/Android/sdk/emulator/emulator -avd <name> -gpu swiftshader_indirect` (`-list-avds` shows the names). Software graphics avoids a black sign-in page seen with the default setting.
+  2. In a second terminal: `npx expo start --localhost`, then press `a`.
+  3. If the app can't reach the server: `~/Library/Android/sdk/platform-tools/adb reverse tcp:8081 tcp:8081`.
 - To use the app away from the computer: `npx eas-cli@latest build --platform android --profile preview` produces an installable APK.
 - Releases come later through EAS Build and EAS Update.
