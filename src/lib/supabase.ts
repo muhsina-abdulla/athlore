@@ -24,8 +24,8 @@ export const supabase: SupabaseClient | null =
           detectSessionInUrl: false,
           // The sign-in code is exchanged for a session, so no token travels in a URL.
           flowType: 'pkce',
-          // Extra sign-in messages in the Metro terminal, development only.
-          debug: __DEV__,
+          // Keep off: these messages print access and refresh tokens.
+          debug: false,
         },
       })
     : null;
