@@ -16,7 +16,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" />
       <Tabs.Screen name="history" />
       <Tabs.Screen name="progress" />
-      <Tabs.Screen name="insights" />
+      <Tabs.Screen name="ask" />
     </Tabs>
   );
 }

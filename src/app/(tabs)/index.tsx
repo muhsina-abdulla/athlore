@@ -109,13 +109,28 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
+      {rows.length > 0 ? (
+        <Card onPress={() => router.push('/brief')} accessibilityLabel="Open before-class brief">
+          <View style={styles.briefRow}>
+            <Icon name="sports-mma" />
+            <View style={styles.briefText}>
+              <Txt variant="label">Before class</Txt>
+              <Txt variant="caption" color="textSecondary">
+                Your latest coach feedback and things to improve
+              </Txt>
+            </View>
+            <Icon name="chevron-right" />
+          </View>
+        </Card>
+      ) : null}
+
       {next?.step ? (
         <View>
           <SectionTitle
             title="Next milestone"
-            action={{ label: 'Progress', onPress: () => router.navigate('/progress') }}
+            action={{ label: 'Progress', onPress: () => router.navigate({ pathname: '/progress', params: { section: 'goals', at: String(Date.now()) } }) }}
           />
-          <Card onPress={() => router.navigate('/progress')} accessibilityLabel="Open progress">
+          <Card onPress={() => router.navigate({ pathname: '/progress', params: { section: 'goals', at: String(Date.now()) } })} accessibilityLabel="Open progress">
             <Txt variant="caption" color="textSecondary">
               {next.goal.title}
             </Txt>
@@ -159,6 +174,8 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  briefRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  briefText: { flex: 1, gap: space.xxs },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',

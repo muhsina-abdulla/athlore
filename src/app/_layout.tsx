@@ -16,6 +16,7 @@ import { startAuth, useAuth } from '@/auth/store';
 import { DatabaseGate } from '@/db/DatabaseGate';
 import { useMilestoneEvaluator } from '@/features/goals/evaluator';
 import { loadProfilePhoto, LOCAL_OWNER } from '@/features/profile/photo';
+import { usePurgeExpiredSessions } from '@/features/sessions/purge';
 import { startSyncWorker } from '@/sync/worker';
 import { colors } from '@/theme/tokens';
 
@@ -47,6 +48,7 @@ function AppStack() {
   useEffect(() => loadProfilePhoto(userId ?? LOCAL_OWNER), [userId]);
   useEffect(() => startSyncWorker(), []);
   useMilestoneEvaluator();
+  usePurgeExpiredSessions();
 
   // Show the background colour, not a spinner, while checking for a saved sign-in.
   if (status === 'loading') return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
@@ -69,6 +71,7 @@ function AppStack() {
         <Stack.Screen name="session/[id]" />
         <Stack.Screen name="deleted" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="brief" />
       </Stack.Protected>
       <Stack.Protected guard={!allowed}>
         <Stack.Screen name="sign-in" />

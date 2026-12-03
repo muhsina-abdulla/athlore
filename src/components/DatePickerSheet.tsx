@@ -14,13 +14,14 @@ type DatePickerSheetProps = {
   value: string;
   onClose: () => void;
   onPick: (dateKey: string) => void;
+  title?: string;
 };
 
 // A calendar in the app's own style. Training can't be logged in the future, so
 // later days are disabled. Weeks start on Monday.
-export function DatePickerSheet({ visible, value, onClose, onPick }: DatePickerSheetProps) {
+export function DatePickerSheet({ visible, value, onClose, onPick, title = 'Training date' }: DatePickerSheetProps) {
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Training date">
+    <BottomSheet visible={visible} onClose={onClose} title={title}>
       <Calendar value={value} onClose={onClose} onPick={onPick} />
     </BottomSheet>
   );

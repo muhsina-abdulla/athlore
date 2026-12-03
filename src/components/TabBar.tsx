@@ -2,17 +2,19 @@ import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { LiftingBotIcon } from '@/components/LiftingBotIcon';
 import { Icon, Txt, type IconName } from '@/components/ui';
 import { colors, opacity, radius, size, space } from '@/theme/tokens';
 
-const TAB_META: Record<string, { label: string; icon: IconName }> = {
+// `icon: null` uses Athlore's own drawn icon (the lifting bot) instead of a MaterialIcon.
+const TAB_META: Record<string, { label: string; icon: IconName | null }> = {
   index: { label: 'Home', icon: 'home' },
   history: { label: 'History', icon: 'history' },
   progress: { label: 'Progress', icon: 'trending-up' },
-  insights: { label: 'Insights', icon: 'auto-awesome' },
+  ask: { label: 'Ask', icon: null },
 };
 
-// Home · History · [Log] · Progress · Insights. Log isn't a tab: it opens the
+// Home · History · [Log] · Progress · Ask. Log isn't a tab: it opens the
 // log screen, which slides up over the tabs.
 export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const tabs = state.routes.map((route, index) => {
@@ -34,7 +36,11 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
         accessibilityLabel={meta.label}
         style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
       >
-        <Icon name={meta.icon} size={size.iconLg} color={focused ? 'accent' : 'textSecondary'} />
+        {meta.icon ? (
+          <Icon name={meta.icon} size={size.iconLg} color={focused ? 'accent' : 'textSecondary'} />
+        ) : (
+          <LiftingBotIcon size={size.iconLg} color={focused ? 'accent' : 'textSecondary'} />
+        )}
         <Txt variant="micro" color={focused ? 'accent' : 'textSecondary'}>
           {meta.label}
         </Txt>
