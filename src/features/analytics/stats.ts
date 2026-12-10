@@ -1,4 +1,4 @@
-import { addDays, fromDateKey, weekStartKey } from '@/lib/dates';
+import { addDays, weekStartKey } from '@/lib/dates';
 
 // Training analysis computed from the sessions that were logged. Everything here uses
 // the training date, and keeps sessions and training days apart: two sessions on one
@@ -150,6 +150,23 @@ export function formatHours(minutes: number): string {
   return Number.isInteger(hours) ? String(hours) : String(round1(hours));
 }
 
-export function monthLabel(month: string): string {
-  return fromDateKey(`${month}-01`).toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+// "2026-11" -> "November"; the year is added only when it isn't the current year
+// ("November 2025"). `short` gives "Nov" / "Nov 2025" for tight spaces.
+export function monthLabel(month: string, today: string, short = false): string {
+  const name = MONTHS[Number(month.slice(5, 7)) - 1] ?? month;
+  const shown = short ? name.slice(0, 3) : name;
+  return month.slice(0, 4) === today.slice(0, 4) ? shown : `${shown} ${month.slice(0, 4)}`;
+}
+
+// "Boxing leads · 4 of 7 sessions". Rows are already sorted biggest first.
+export function shareSummary(rows: Share[], totalSessions: number): string {
+  const top = rows[0];
+  if (!top) return '';
+  const of = `${top.sessions} of ${totalSessions} ${totalSessions === 1 ? 'session' : 'sessions'}`;
+  return rows.length === 1 ? `Only ${top.name} · ${of}` : `${top.name} leads · ${of}`;
 }

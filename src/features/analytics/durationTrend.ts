@@ -74,33 +74,31 @@ const hoursText = (minutes: number) => {
   return `${formatHours(rounded)} ${rounded === 60 ? 'hour' : 'hours'}`;
 };
 
-// "About 1.5 hours a week over the last 11 full weeks, up from 1 hour earlier on."
-// The week or month in progress is left out of the average, so a Monday doesn't read as
-// a drop. The comparison is the first half of the period against the second half and
-// is only mentioned when the change is clear.
+// "1.4 hours a week on average over the last 12 weeks, down from 2.7 a week in the 12
+// weeks before." Every week or month shown counts, including the one in progress.
+// `previousMinutes` is the total of the same number of weeks or months just before the
+// chart (null when that period isn't fully covered). The comparison is only mentioned
+// when the change is clear.
 export function summarizeDuration(
   unit: 'week' | 'month',
   buckets: DurationBucket[],
+  previousMinutes: number | null = null,
 ): string | null {
-  const full = buckets.length >= 3 ? buckets.slice(0, -1) : buckets;
-  const total = full.reduce((s, b) => s + b.minutes, 0);
-  if (total === 0 || full.length < 2) return null;
+  const n = buckets.length;
+  const total = buckets.reduce((s, b) => s + b.minutes, 0);
+  if (total === 0 || n < 2) return null;
 
-  const avg = total / full.length;
+  const avg = total / n;
   const per = unit === 'week' ? 'a week' : 'a month';
-  const span =
-    full.length === buckets.length
-      ? `the last ${full.length} ${unit}s`
-      : `the last ${full.length} full ${unit}s`;
-  let text = `About ${hoursText(avg)} ${per} over ${span}`;
+  const period = `${n} ${unit}s`;
+  let text = `${hoursText(avg)} ${per} on average over the last ${period}`;
 
-  if (full.length >= 4) {
-    const half = Math.floor(full.length / 2);
-    const early = full.slice(0, half).reduce((s, b) => s + b.minutes, 0) / half;
-    const late = full.slice(-half).reduce((s, b) => s + b.minutes, 0) / half;
-    const diff = late - early;
-    if (early > 0 && Math.abs(diff) >= 15 && Math.abs(diff) / early >= 0.2) {
-      text += `, ${diff > 0 ? 'up' : 'down'} from ${hoursText(early)} earlier on`;
+  if (previousMinutes !== null && previousMinutes > 0) {
+    const before = previousMinutes / n;
+    const diff = avg - before;
+    if (Math.abs(diff) >= 15 && Math.abs(diff) / before >= 0.2) {
+      const [num] = hoursText(before).split(' ');
+      text += `, ${diff > 0 ? 'up' : 'down'} from ${num} ${per} in the ${period} before`;
     }
   }
   return `${text}.`;
@@ -112,5 +110,16 @@ export function computeDurationTrend(
   today: string,
 ): DurationTrend {
   const { unit, buckets } = durationBuckets(facts, range, today);
-  return { unit, buckets, summary: summarizeDuration(unit, buckets) };
+  let previous: number | null = null;
+  const full = range === 'all' ? ALL_TIME_MONTHS : WEEKS[range];
+  // Only compare when the chart shows the whole period, so both sides are equal length.
+  if (buckets.length === full) {
+    const first = buckets[0].start;
+    const from = unit === 'week' ? addDays(first, -full * 7) : addMonths(first, -full);
+    const until = addDays(first, -1);
+    previous = facts
+      .filter((f) => f.durationMinutes !== null && f.trainingDate >= from && f.trainingDate <= until)
+      .reduce((s, f) => s + (f.durationMinutes ?? 0), 0);
+  }
+  return { unit, buckets, summary: summarizeDuration(unit, buckets, previous) };
 }

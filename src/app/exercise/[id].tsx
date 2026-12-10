@@ -59,9 +59,14 @@ export default function ExerciseHistoryScreen() {
                 <Txt variant="label">{formatDateRow(entry.trainingDate, 'short')}</Txt>
                 {entry.rows.map((row, i) => (
                   <View key={i} style={styles.row}>
-                    <Txt variant="bodySm" color="textSecondary" style={styles.count}>
-                      {row.count > 1 ? `${row.count} ×` : ''}
+                    <Txt variant="caption" color="textTertiary" style={styles.count}>
+                      {String(1 + entry.rows.slice(0, i).reduce((n, r) => n + r.count, 0))}
                     </Txt>
+                    {row.count > 1 ? (
+                      <Txt variant="bodySm" color="textSecondary">
+                        {`${row.count} ×`}
+                      </Txt>
+                    ) : null}
                     <Txt variant="bodySm" style={styles.value}>
                       {row.text}
                     </Txt>

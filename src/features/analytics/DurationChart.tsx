@@ -2,18 +2,18 @@ import { StyleSheet, View } from 'react-native';
 
 import { Txt } from '@/components/ui';
 import type { DurationTrend } from '@/features/analytics/durationTrend';
-import { monthLabel } from '@/features/analytics/stats';
+import { formatHours, monthLabel } from '@/features/analytics/stats';
 import { fromDateKey } from '@/lib/dates';
 import { colors, radius, size, space } from '@/theme/tokens';
 
 // Hours trained per week or month as quiet bars, with the plain-language summary above.
-export function DurationChart({ trend }: { trend: DurationTrend }) {
+export function DurationChart({ trend, today }: { trend: DurationTrend; today: string }) {
   const { buckets, unit, summary } = trend;
   const most = Math.max(1, ...buckets.map((b) => b.minutes));
   const label = (start: string) =>
     unit === 'week'
       ? fromDateKey(start).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })
-      : monthLabel(start.slice(0, 7));
+      : monthLabel(start.slice(0, 7), today, true);
 
   return (
     <View style={styles.root}>
@@ -28,6 +28,11 @@ export function DurationChart({ trend }: { trend: DurationTrend }) {
                 accessible
                 accessibilityLabel={`${label(b.start)}: ${Math.round((b.minutes / 60) * 10) / 10} hours`}
               >
+                {b.minutes > 0 ? (
+                  <Txt variant="micro" color="textTertiary" numberOfLines={1} style={styles.value}>
+                    {formatHours(b.minutes)}
+                  </Txt>
+                ) : null}
                 <View
                   style={[
                     styles.bar,
@@ -57,8 +62,15 @@ export function DurationChart({ trend }: { trend: DurationTrend }) {
 
 const styles = StyleSheet.create({
   root: { gap: space.lg },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs, height: size.barMax },
+  // Room above the tallest bar for its hours label.
+  bars: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: space.xs,
+    height: size.barMax + space.xl,
+  },
   column: { flex: 1, justifyContent: 'flex-end' },
+  value: { textAlign: 'center', paddingBottom: space.xxs },
   bar: { width: '100%', borderRadius: radius.sm },
   // The week or month in progress is lighter, since it isn't finished.
   current: { opacity: 0.5 },

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { CollapsibleRow } from '@/components/CollapsibleRow';
 import { EmptyState } from '@/components/EmptyState';
 import { Card, Icon, SectionTitle, Txt } from '@/components/ui';
 import { ConsistencyGrid } from '@/features/analytics/ConsistencyGrid';
@@ -13,6 +14,7 @@ import {
   computeStats,
   formatHours,
   monthLabel,
+  shareSummary,
   RANGE_LABEL,
   type RangeKey,
 } from '@/features/analytics/stats';
@@ -100,7 +102,7 @@ export function OverviewSection() {
             <View style={styles.section}>
               <SectionTitle title={range === 'all' ? 'Hours per month' : 'Hours per week'} />
               <Card>
-                <DurationChart trend={durationTrend} />
+                <DurationChart trend={durationTrend} today={today} />
               </Card>
             </View>
           ) : null}
@@ -113,59 +115,50 @@ export function OverviewSection() {
           </View>
 
           {stats.byCategory.length > 0 ? (
-            <View style={styles.section}>
-              <SectionTitle title="By category" />
-              <Card>
-                <ShareRows rows={stats.byCategory} />
-              </Card>
-            </View>
+            <CollapsibleRow title="By category" summary={shareSummary(stats.byCategory, stats.sessions)}>
+              <ShareRows rows={stats.byCategory} />
+            </CollapsibleRow>
           ) : null}
 
           {stats.byType.length > 0 ? (
-            <View style={styles.section}>
-              <SectionTitle title="By session type" />
-              <Card>
-                <ShareRows rows={stats.byType} />
-                <Txt variant="caption" color="textTertiary" style={styles.note}>
-                  A session with several types counts under each of them.
-                </Txt>
-              </Card>
-            </View>
+            <CollapsibleRow title="By session type" summary={shareSummary(stats.byType, stats.sessions)}>
+              <ShareRows rows={stats.byType} />
+              <Txt variant="caption" color="textTertiary" style={styles.note}>
+                A session with several types counts under each of them.
+              </Txt>
+            </CollapsibleRow>
           ) : null}
 
           {stats.averageRating !== null ? (
-            <View style={styles.section}>
-              <SectionTitle title="Self-rating" />
-              <Card>
-                <View style={styles.stats}>
-                  <View style={styles.stat}>
-                    <View style={styles.ratingValue}>
-                      <Icon name="star" size={size.iconLg} color="accent" />
-                      <Txt variant="stat">{`${stats.averageRating}/10`}</Txt>
-                    </View>
-                    <Txt variant="caption" color="textSecondary">
-                      average rating
-                    </Txt>
+            <CollapsibleRow title="Self-rating" summary={`Average ${stats.averageRating} out of 10`}>
+              <View style={styles.stats}>
+                <View style={styles.stat}>
+                  <View style={styles.ratingValue}>
+                    <Icon name="star" size={size.iconLg} color="accent" />
+                    <Txt variant="stat">{`${stats.averageRating}/10`}</Txt>
                   </View>
-                  <Stat value={String(stats.rated)} label={stats.rated === 1 ? 'rated session' : 'rated sessions'} />
+                  <Txt variant="caption" color="textSecondary">
+                    average rating
+                  </Txt>
                 </View>
-                {stats.ratingByMonth.length > 1 ? (
-                  <View style={styles.months}>
-                    {stats.ratingByMonth.map((m) => (
-                      <View key={m.month} style={styles.month}>
-                        <Txt variant="bodySm" color="textSecondary">
-                          {monthLabel(m.month)}
-                        </Txt>
-                        <Txt variant="bodySm">{`${m.average}/10 · ${m.rated} rated`}</Txt>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-                <Txt variant="caption" color="textTertiary" style={styles.note}>
-                  Ratings from your older logs keep their original numbers.
-                </Txt>
-              </Card>
-            </View>
+                <Stat value={String(stats.rated)} label={stats.rated === 1 ? 'rated session' : 'rated sessions'} />
+              </View>
+              {stats.ratingByMonth.length > 1 ? (
+                <View style={styles.months}>
+                  {stats.ratingByMonth.map((m) => (
+                    <View key={m.month} style={styles.month}>
+                      <Txt variant="bodySm" color="textSecondary">
+                        {monthLabel(m.month, today)}
+                      </Txt>
+                      <Txt variant="bodySm">{`${m.average}/10 · ${m.rated} rated`}</Txt>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+              <Txt variant="caption" color="textTertiary" style={styles.note}>
+                Ratings from your older logs keep their original numbers.
+              </Txt>
+            </CollapsibleRow>
           ) : null}
 
           <ExerciseList />
