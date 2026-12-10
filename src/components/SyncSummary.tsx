@@ -4,6 +4,7 @@ import { useAuth } from '@/auth/store';
 import { Button, Icon, Txt } from '@/components/ui';
 import { useSyncCounts } from '@/features/sessions/queries';
 import { formatTime } from '@/lib/dates';
+import { friendlySyncError } from '@/sync/friendlyError';
 import { useSyncStatus } from '@/sync/status';
 import { syncNow } from '@/sync/worker';
 import { colors, radius, size, space } from '@/theme/tokens';
@@ -34,7 +35,7 @@ export function SyncSummary() {
     else if (failed > 0) text = `Couldn't sync ${plural(failed)}`;
     else if (failedOther > 0) text = `Couldn't sync ${other}`;
     else text = 'Sync ran into a problem';
-    detail = lastError;
+    detail = friendlySyncError(lastError, state === 'offline');
   } else if (syncing) {
     text = waiting > 0 ? `Syncing ${plural(waiting)}` : 'Syncing';
   } else if (state === 'offline') {
