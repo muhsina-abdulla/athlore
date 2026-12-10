@@ -7,6 +7,7 @@ import {
   exerciseSets,
   exercises,
   outbox,
+  plans,
   sessionExercises,
   sessionTypeAssignments,
   sessions,
@@ -269,6 +270,11 @@ export async function saveSession(sessionId: string, form: SessionForm): Promise
 
     enqueue(tx, 'session', sessionId);
     tx.delete(drafts).where(eq(drafts.sessionId, sessionId)).run();
+    // A session made from a plan ("Finish training") marks that plan done.
+    tx.update(plans)
+      .set({ doneAt: now, updatedAt: now })
+      .where(and(eq(plans.loggedSessionId, sessionId), isNull(plans.doneAt)))
+      .run();
   });
 }
 
