@@ -9,6 +9,7 @@ Product docs (read these before you build a feature):
 - [docs/requirements.md](docs/requirements.md): what each feature must do
 - [docs/architecture.md](docs/architecture.md): stack, data model, sync and draft flow, folder structure
 - [docs/ai-and-planning.md](docs/ai-and-planning.md): the approved plan for Ask (AI), plans, programs and the planner
+- [docs/feature-map.md](docs/feature-map.md): every screen and feature, where its code lives, and manual test cases for the emulator. Keep it updated when a feature ships.
 - [docs/roadmap.md](docs/roadmap.md): phase order and what's done. Tick items off here when they ship.
 
 ## Current state
