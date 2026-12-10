@@ -362,7 +362,9 @@ export function TabScreen({ title, subtitle, initials, children }: TabScreenProp
   const avatarUri = useAvatarUri();
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.tabContent}>
+      {/* "handled": sheets opened from a tab are React children of this ScrollView, so
+          with the default it swallowed their first tap (only closing the keyboard). */}
+      <ScrollView contentContainerStyle={styles.tabContent} keyboardShouldPersistTaps="handled">
         <View style={styles.tabHeader}>
           <View style={styles.flex}>
             {subtitle ? (

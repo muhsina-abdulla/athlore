@@ -240,7 +240,7 @@ function EditRow({
           <View style={styles.flex}>
             <TextField
               label="Sets"
-              placeholder="3"
+              placeholder="e.g. 3"
               compact
               keyboardType="numeric"
               value={sets}
@@ -254,7 +254,7 @@ function EditRow({
             <View style={styles.flex}>
               <TextField
                 label="Reps"
-                placeholder="8"
+                placeholder="e.g. 8"
                 compact
                 keyboardType="numeric"
                 value={reps}

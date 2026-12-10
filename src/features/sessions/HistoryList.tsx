@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card, Icon, SyncBadge, Txt } from '@/components/ui';
+import { isSyncConfigured } from '@/lib/supabase';
 import { formatDuration } from '@/features/sessions/formState';
 import type { SessionRow } from '@/features/sessions/queries';
 import { fromDateKey } from '@/lib/dates';
@@ -75,7 +76,7 @@ function Row({
             {meta.join(' · ')}
           </Txt>
         ) : null}
-        {session.sync !== 'synced' ? (
+        {isSyncConfigured && session.sync !== 'synced' ? (
           <View style={styles.sync}>
             <SyncBadge status={session.sync} onRetry={onRetry} />
           </View>
