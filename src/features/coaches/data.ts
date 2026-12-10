@@ -5,6 +5,7 @@ import { db } from '@/db/client';
 import { coaches, sessions } from '@/db/schema';
 import { cleanCoachName, splitCoachNames } from '@/features/coaches/names';
 import { newId } from '@/lib/id';
+import { enqueue } from '@/sync/enqueue';
 
 export type CoachOption = { name: string; sessions: number };
 
@@ -47,17 +48,25 @@ async function findCoach(name: string) {
 }
 
 // Returns the name to select: the existing spelling when the coach is already known.
+// Each change is saved and queued for the server in one transaction.
 export async function addCoach(raw: string): Promise<string | null> {
   const name = cleanCoachName(raw);
   if (name === '') return null;
   const now = new Date();
   const existing = await findCoach(name);
   if (!existing) {
-    await db.insert(coaches).values({ id: newId(), name, createdAt: now, updatedAt: now });
+    const id = newId();
+    db.transaction((tx) => {
+      tx.insert(coaches).values({ id, name, createdAt: now, updatedAt: now }).run();
+      enqueue(tx, 'coach', id);
+    });
     return name;
   }
   if (existing.deletedAt) {
-    await db.update(coaches).set({ deletedAt: null, updatedAt: now }).where(eq(coaches.id, existing.id));
+    db.transaction((tx) => {
+      tx.update(coaches).set({ deletedAt: null, updatedAt: now }).where(eq(coaches.id, existing.id)).run();
+      enqueue(tx, 'coach', existing.id);
+    });
   }
   return existing.name;
 }
@@ -66,9 +75,14 @@ export async function addCoach(raw: string): Promise<string | null> {
 export async function removeCoach(name: string): Promise<void> {
   const now = new Date();
   const existing = await findCoach(name);
-  if (existing) {
-    await db.update(coaches).set({ deletedAt: now, updatedAt: now }).where(eq(coaches.id, existing.id));
-  } else {
-    await db.insert(coaches).values({ id: newId(), name, createdAt: now, updatedAt: now, deletedAt: now });
-  }
+  db.transaction((tx) => {
+    if (existing) {
+      tx.update(coaches).set({ deletedAt: now, updatedAt: now }).where(eq(coaches.id, existing.id)).run();
+      enqueue(tx, 'coach', existing.id);
+    } else {
+      const id = newId();
+      tx.insert(coaches).values({ id, name, createdAt: now, updatedAt: now, deletedAt: now }).run();
+      enqueue(tx, 'coach', id);
+    }
+  });
 }

@@ -299,16 +299,23 @@ export function useRecentExerciseIds(limit = 6): string[] {
 
 // Sessions that have not reached the server yet: waiting (pending, or being sent
 // right now) and failed (the server refused them; they are retried on every sync).
-export function useSyncCounts(): { waiting: number; failed: number } {
+// `failedOther` counts failed goals, limitations and coaches, which have no list of their own.
+export function useSyncCounts(): { waiting: number; failed: number; failedOther: number } {
   const { data } = useLiveQuery(
     db
-      .select({ status: outbox.status, n: sql<number>`count(*)` })
+      .select({ entity: outbox.entity, status: outbox.status, n: sql<number>`count(*)` })
       .from(outbox)
-      .where(eq(outbox.entity, 'session'))
-      .groupBy(outbox.status),
+      .groupBy(outbox.entity, outbox.status),
   );
-  const count = (status: string) => data.find((row) => row.status === status)?.n ?? 0;
-  return { waiting: count('pending') + count('in_flight'), failed: count('failed') };
+  const count = (status: string, sessionRows: boolean) =>
+    data
+      .filter((row) => row.status === status && (row.entity === 'session') === sessionRows)
+      .reduce((sum, row) => sum + row.n, 0);
+  return {
+    waiting: count('pending', true) + count('in_flight', true),
+    failed: count('failed', true),
+    failedOther: count('failed', false),
+  };
 }
 
 // ---------- Recently deleted ----------

@@ -223,7 +223,7 @@ export const outbox = sqliteTable(
   'outbox',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    entity: text('entity', { enum: ['category', 'session_type', 'exercise', 'session', 'goal'] }).notNull(),
+    entity: text('entity', { enum: ['category', 'session_type', 'exercise', 'session', 'goal', 'limitation', 'coach'] }).notNull(),
     entityId: text('entity_id').notNull(),
     status: text('status', { enum: ['pending', 'in_flight', 'failed'] })
       .notNull()
@@ -258,7 +258,7 @@ export const limitations = sqliteTable('limitations', {
 });
 
 // ---------- Coaches ----------
-// Not synced yet (see docs/roadmap.md).
+// Synced like the lookup tables (outbox entity 'coach').
 
 // Coaches to pick from when recording feedback. A session still stores the chosen names
 // as text (sessions.coachName, comma separated), so nothing here changes a saved session.

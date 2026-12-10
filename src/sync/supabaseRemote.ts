@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   RemoteError,
   type GoalPayload,
-  type LookupTable,
+  type PlainTable,
   type PullTable,
   type RemoteApi,
   type RemoteRow,
@@ -66,7 +66,7 @@ const chunk = <T>(items: T[], size: number): T[][] => {
 
 export function createSupabaseRemote(client: SupabaseClient): RemoteApi {
   return {
-    async upsertLookup(table: LookupTable, row: RemoteRow) {
+    async upsertLookup(table: PlainTable, row: RemoteRow) {
       const { error } = await client.from(table).upsert(row, { onConflict: 'id' });
       if (error) throw toRemoteError(error);
     },

@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { limitations } from '@/db/schema';
 import { newId } from '@/lib/id';
+import { enqueue } from '@/sync/enqueue';
 
 export type LimitationInput = {
   area: string;
@@ -23,31 +24,43 @@ function clean(input: LimitationInput) {
   };
 }
 
+// Every change is saved and queued for the server in one transaction (sync is synchronous
+// inside it), and moves updatedAt, which the sync engine compares.
 export async function addLimitation(input: LimitationInput): Promise<void> {
   if (input.area.trim() === '') return;
   const now = new Date();
-  await db.insert(limitations).values({ id: newId(), ...clean(input), createdAt: now, updatedAt: now });
+  const id = newId();
+  db.transaction((tx) => {
+    tx.insert(limitations).values({ id, ...clean(input), createdAt: now, updatedAt: now }).run();
+    enqueue(tx, 'limitation', id);
+  });
+}
+
+function change(id: string, set: Partial<typeof limitations.$inferInsert>): void {
+  db.transaction((tx) => {
+    tx.update(limitations)
+      .set({ ...set, updatedAt: new Date() })
+      .where(eq(limitations.id, id))
+      .run();
+    enqueue(tx, 'limitation', id);
+  });
 }
 
 export async function updateLimitation(id: string, input: LimitationInput): Promise<void> {
   if (input.area.trim() === '') return;
-  await db
-    .update(limitations)
-    .set({ ...clean(input), updatedAt: new Date() })
-    .where(eq(limitations.id, id));
+  change(id, clean(input));
 }
 
 // It no longer applies. Kept, with the day it ended, so the history stays complete.
 export async function endLimitation(id: string, endedOn: string): Promise<void> {
-  await db.update(limitations).set({ endedOn, updatedAt: new Date() }).where(eq(limitations.id, id));
+  change(id, { endedOn });
 }
 
 export async function reopenLimitation(id: string): Promise<void> {
-  await db.update(limitations).set({ endedOn: null, updatedAt: new Date() }).where(eq(limitations.id, id));
+  change(id, { endedOn: null });
 }
 
 // Soft delete, for one added by mistake.
 export async function deleteLimitation(id: string): Promise<void> {
-  const now = new Date();
-  await db.update(limitations).set({ deletedAt: now, updatedAt: now }).where(eq(limitations.id, id));
+  change(id, { deletedAt: new Date() });
 }

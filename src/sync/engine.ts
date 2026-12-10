@@ -9,9 +9,11 @@ import {
 } from '@/db/defaults';
 import {
   categories,
+  coaches,
   exercises,
   exerciseSets,
   goals,
+  limitations,
   MILESTONE_KINDS,
   milestoneSessions,
   milestones,
@@ -29,7 +31,9 @@ import {
   buildGoalPayload,
   buildSessionPayload,
   date,
+  coachToRemote,
   exerciseToRemote,
+  limitationToRemote,
   lookupToRemote,
   num,
   str,
@@ -69,7 +73,15 @@ export type SyncSummary = {
   error: string | null;
 };
 
-const ENTITY_ORDER = { category: 0, session_type: 1, exercise: 2, session: 3, goal: 4 } as const;
+const ENTITY_ORDER = {
+  category: 0,
+  session_type: 1,
+  exercise: 2,
+  session: 3,
+  goal: 4,
+  limitation: 5,
+  coach: 6,
+} as const;
 type Entity = keyof typeof ENTITY_ORDER;
 
 // Shared defaults belong to the server. The app never pushes them.
@@ -78,7 +90,15 @@ const SERVER_OWNED_IDS: Record<'category' | 'session_type', Set<string>> = {
   session_type: new Set<string>([...DEFAULT_SESSION_TYPES.map((t) => t.id), ...RETIRED_SESSION_TYPE_IDS]),
 };
 
-const PULL_ORDER: PullTable[] = ['categories', 'user_session_types', 'exercises', 'sessions', 'goals'];
+const PULL_ORDER: PullTable[] = [
+  'categories',
+  'user_session_types',
+  'exercises',
+  'sessions',
+  'goals',
+  'limitations',
+  'coaches',
+];
 const PAGE_SIZE = 1000;
 // The first page of each pull starts a little before the saved position, in case a
 // row committed on the server after a later one. Re-applying a row is harmless.
@@ -101,6 +121,8 @@ export async function runSync(db: Db, remote: RemoteApi): Promise<SyncSummary> {
   db.update(outbox).set({ status: 'pending' }).where(eq(outbox.status, 'in_flight')).run();
 
   backfillGoals(db);
+  backfillPlain(db, 'limitation', limitations);
+  backfillPlain(db, 'coach', coaches);
   await pushAll(db, remote, summary);
   if (summary.stopped === null) await pullAll(db, remote, summary);
   return summary;
@@ -117,6 +139,19 @@ function backfillGoals(db: Db): void {
       .run();
   }
   writeMeta(db, 'backfill:goals', new Date().toISOString());
+}
+
+// Same for limitations and the coach list: queue what existed before they could sync, once.
+function backfillPlain(db: Db, entity: 'limitation' | 'coach', table: typeof limitations | typeof coaches): void {
+  const key = `backfill:${entity}`;
+  if (readMeta(db, key) !== null) return;
+  for (const r of db.select({ id: table.id }).from(table).all()) {
+    db.insert(outbox)
+      .values({ entity, entityId: r.id, status: 'pending', attempts: 0, createdAt: new Date() })
+      .onConflictDoNothing()
+      .run();
+  }
+  writeMeta(db, key, new Date().toISOString());
 }
 
 // ---------------------------------------------------------------------------
@@ -209,6 +244,22 @@ async function pushEntry(db: Db, remote: RemoteApi, entry: OutboxRow): Promise<v
     if (!row || !row.isCustom) return drop(db, entry);
     await remote.upsertLookup('exercises', exerciseToRemote(row));
     const now = db.select({ u: exercises.updatedAt }).from(exercises).where(eq(exercises.id, id)).get();
+    return settle(db, entry, !now || now.u.getTime() === row.updatedAt.getTime());
+  }
+
+  if (entry.entity === 'limitation') {
+    const row = db.select().from(limitations).where(eq(limitations.id, id)).get();
+    if (!row) return drop(db, entry);
+    await remote.upsertLookup('limitations', limitationToRemote(row));
+    const now = db.select({ u: limitations.updatedAt }).from(limitations).where(eq(limitations.id, id)).get();
+    return settle(db, entry, !now || now.u.getTime() === row.updatedAt.getTime());
+  }
+
+  if (entry.entity === 'coach') {
+    const row = db.select().from(coaches).where(eq(coaches.id, id)).get();
+    if (!row) return drop(db, entry);
+    await remote.upsertLookup('coaches', coachToRemote(row));
+    const now = db.select({ u: coaches.updatedAt }).from(coaches).where(eq(coaches.id, id)).get();
     return settle(db, entry, !now || now.u.getTime() === row.updatedAt.getTime());
   }
 
@@ -339,6 +390,8 @@ async function applyRows(
 ): Promise<ApplyResult> {
   if (table === 'sessions') return applySessions(db, remote, rows);
   if (table === 'goals') return applyGoals(db, remote, rows);
+  if (table === 'limitations') return applyLimitations(db, rows);
+  if (table === 'coaches') return applyCoaches(db, rows);
   return applyLookups(db, table, rows);
 }
 
@@ -663,4 +716,94 @@ function replaceGoal(
     applied = true;
   });
   return applied;
+}
+
+// ---------------------------------------------------------------------------
+// Limitations and coaches
+// ---------------------------------------------------------------------------
+
+function applyLimitations(db: Db, rows: RemoteRow[]): ApplyResult {
+  const result: ApplyResult = { applied: 0, failed: 0 };
+  for (const row of rows) {
+    const id = str(row, 'id');
+    const area = str(row, 'area');
+    const since = str(row, 'since');
+    if (!id || !area || !since) {
+      result.failed += 1;
+      continue;
+    }
+    const now = new Date();
+    const fields = {
+      area,
+      muscleGroups: str(row, 'muscle_groups'),
+      avoid: str(row, 'avoid'),
+      note: str(row, 'note'),
+      since: since.slice(0, 10),
+      endedOn: str(row, 'ended_on')?.slice(0, 10) ?? null,
+      updatedAt: date(row, 'updated_at') ?? now,
+      deletedAt: date(row, 'deleted_at'),
+    };
+    try {
+      db.transaction((tx) => {
+        // The phone's own unsent edit wins; checked here, in the writing transaction.
+        const unsent = tx
+          .select({ id: outbox.id })
+          .from(outbox)
+          .where(and(eq(outbox.entity, 'limitation'), eq(outbox.entityId, id)))
+          .get();
+        if (unsent) return;
+        tx.insert(limitations)
+          .values({ id, createdAt: date(row, 'created_at') ?? now, ...fields })
+          .onConflictDoUpdate({ target: limitations.id, set: fields })
+          .run();
+        result.applied += 1;
+      });
+    } catch {
+      result.failed += 1;
+    }
+  }
+  return result;
+}
+
+function applyCoaches(db: Db, rows: RemoteRow[]): ApplyResult {
+  const result: ApplyResult = { applied: 0, failed: 0 };
+  for (const row of rows) {
+    const id = str(row, 'id');
+    const name = str(row, 'name');
+    if (!id || !name) {
+      result.failed += 1;
+      continue;
+    }
+    const now = new Date();
+    const fields = {
+      name,
+      updatedAt: date(row, 'updated_at') ?? now,
+      deletedAt: date(row, 'deleted_at'),
+    };
+    try {
+      db.transaction((tx) => {
+        const unsent = tx
+          .select({ id: outbox.id })
+          .from(outbox)
+          .where(and(eq(outbox.entity, 'coach'), eq(outbox.entityId, id)))
+          .get();
+        if (unsent) return;
+        tx.insert(coaches)
+          .values({ id, createdAt: date(row, 'created_at') ?? now, ...fields })
+          .onConflictDoUpdate({ target: coaches.id, set: fields })
+          .run();
+        result.applied += 1;
+      });
+    } catch {
+      // Another local coach already has this name: leave both as they are rather than
+      // counting a failure that would block the pull forever.
+      const clash = db
+        .select({ id: coaches.id })
+        .from(coaches)
+        .where(and(sql`lower(${coaches.name}) = lower(${name})`, sql`${coaches.id} != ${id}`))
+        .get();
+      if (!clash) result.failed += 1;
+    }
+  }
+  return result;
 }

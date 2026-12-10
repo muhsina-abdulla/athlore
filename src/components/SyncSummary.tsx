@@ -13,7 +13,7 @@ import { colors, radius, size, space } from '@/theme/tokens';
 // signed in.
 export function SyncSummary() {
   const status = useAuth((s) => s.status);
-  const { waiting, failed } = useSyncCounts();
+  const { waiting, failed, failedOther } = useSyncCounts();
   const state = useSyncStatus((s) => s.state);
   const lastError = useSyncStatus((s) => s.lastError);
   const lastSyncedAt = useSyncStatus((s) => s.lastSyncedAt);
@@ -23,13 +23,17 @@ export function SyncSummary() {
   if (status !== 'signedIn') return null;
 
   const plural = (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`;
-  const hasFailures = failed > 0 || state === 'error';
+  const hasFailures = failed > 0 || failedOther > 0 || state === 'error';
   const syncing = state === 'syncing';
 
   let text: string;
   let detail: string | null = null;
   if (hasFailures) {
-    text = failed > 0 ? `Couldn't sync ${plural(failed)}` : 'Sync ran into a problem';
+    const other = `${failedOther} ${failedOther === 1 ? 'change' : 'changes'}`;
+    if (failed > 0 && failedOther > 0) text = `Couldn't sync ${plural(failed)} and ${other}`;
+    else if (failed > 0) text = `Couldn't sync ${plural(failed)}`;
+    else if (failedOther > 0) text = `Couldn't sync ${other}`;
+    else text = 'Sync ran into a problem';
     detail = lastError;
   } else if (syncing) {
     text = waiting > 0 ? `Syncing ${plural(waiting)}` : 'Syncing';

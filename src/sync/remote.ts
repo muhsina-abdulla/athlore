@@ -3,8 +3,17 @@
 
 export type RemoteRow = Record<string, unknown>;
 
-export type PullTable = 'categories' | 'user_session_types' | 'exercises' | 'sessions' | 'goals';
-export type LookupTable = Exclude<PullTable, 'sessions' | 'goals'>;
+export type PullTable =
+  | 'categories'
+  | 'user_session_types'
+  | 'exercises'
+  | 'sessions'
+  | 'goals'
+  | 'limitations'
+  | 'coaches';
+export type LookupTable = 'categories' | 'user_session_types' | 'exercises';
+// Single rows with no children, saved with a plain upsert like the lookups.
+export type PlainTable = LookupTable | 'limitations' | 'coaches';
 
 // A whole session in the shape the server's push_session function takes.
 export type SessionPayload = {
@@ -39,7 +48,7 @@ export class RemoteError extends Error {
 }
 
 export interface RemoteApi {
-  upsertLookup(table: LookupTable, row: RemoteRow): Promise<void>;
+  upsertLookup(table: PlainTable, row: RemoteRow): Promise<void>;
 
   // Saves a whole session in one all-or-nothing step. Returns when the server
   // first accepted it (submittedAt), which the phone stores.

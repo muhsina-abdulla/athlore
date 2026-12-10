@@ -55,6 +55,33 @@ export function lookupToRemote(row: LookupRow): RemoteRow {
   };
 }
 
+export function limitationToRemote(row: {
+  id: string;
+  area: string;
+  muscleGroups: string | null;
+  avoid: string | null;
+  note: string | null;
+  since: string;
+  endedOn: string | null;
+  createdAt: Date;
+  deletedAt: Date | null;
+}): RemoteRow {
+  return {
+    id: row.id,
+    area: row.area,
+    muscle_groups: row.muscleGroups,
+    avoid: row.avoid,
+    note: row.note,
+    since: row.since,
+    ended_on: row.endedOn,
+    created_at: iso(row.createdAt),
+    deleted_at: iso(row.deletedAt),
+  };
+}
+
+// A coach has the same shape as a lookup (id, name, created, deleted).
+export const coachToRemote = lookupToRemote;
+
 export function exerciseToRemote(row: LookupRow & {
   isCustom: boolean;
   muscleGroup: string | null;
