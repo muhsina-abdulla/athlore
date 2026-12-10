@@ -45,12 +45,12 @@ Turn the training history into a clearer view of progress.
 Start exploring what the accumulated training data reveals.
 
 - [x] Training frequency and consistency
-- [ ] Training duration trends (totals shown; no trend yet)
+- [x] Training duration trends
 - [x] Category and session-type breakdowns
 - [x] Self-rating trends
-- [ ] Exercise history
+- [x] Exercise history
 - [x] Training-day vs session-level analytics
-- [ ] Milestone-related analytics
+- [x] Milestone-related analytics
 - [ ] Initial pattern discovery
 
 ## Phase 5 — Training Intelligence

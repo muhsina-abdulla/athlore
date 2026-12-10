@@ -49,6 +49,7 @@ export type MilestoneItem = {
   criteria: Criteria | null;
   completedAt: Date | null;
   completedBy: 'auto' | 'manual' | null;
+  createdAt: Date;
 };
 
 // Milestones of goals that still exist, in path order.
@@ -64,6 +65,7 @@ export function useMilestones(): MilestoneItem[] {
         criteria: milestones.criteria,
         completedAt: milestones.completedAt,
         completedBy: milestones.completedBy,
+        createdAt: milestones.createdAt,
       })
       .from(milestones)
       .innerJoin(goals, eq(goals.id, milestones.goalId))

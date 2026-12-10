@@ -69,6 +69,7 @@ function AppStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="log" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="session/[id]" />
+        <Stack.Screen name="exercise/[id]" />
         <Stack.Screen name="deleted" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="brief" />
