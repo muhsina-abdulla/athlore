@@ -1,5 +1,6 @@
 import { and, asc, between, desc, eq, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useMemo } from 'react';
 
 import { db } from '@/db/client';
 import { DEFAULT_CATEGORIES, DEFAULT_SESSION_TYPES } from '@/db/defaults';
@@ -51,7 +52,7 @@ export function useCategories() {
       .orderBy(asc(categories.createdAt), asc(sql`lower(${categories.name})`)),
   );
   // Defaults keep their designed order; the athlete's own follow in creation order.
-  return sortByDefaultOrder(data, DEFAULT_CATEGORIES);
+  return useMemo(() => sortByDefaultOrder(data, DEFAULT_CATEGORIES), [data]);
 }
 
 export function useSessionTypes() {
@@ -62,7 +63,7 @@ export function useSessionTypes() {
       .where(isNull(sessionTypes.deletedAt))
       .orderBy(asc(sessionTypes.createdAt), asc(sessionTypes.name)),
   );
-  return sortByDefaultOrder(data, DEFAULT_SESSION_TYPES);
+  return useMemo(() => sortByDefaultOrder(data, DEFAULT_SESSION_TYPES), [data]);
 }
 
 export type SessionRow = {
@@ -104,7 +105,10 @@ export function useSessionRows(filters: HistoryFilters = NO_FILTERS): SessionRow
     // The live query is rebuilt whenever a filter changes.
     [filters.query, filters.categoryIds.join(','), filters.from, filters.to],
   );
-  return data.map(({ outboxStatus, ...row }) => ({ ...row, sync: toSyncStatus(outboxStatus) }));
+  return useMemo(
+    () => data.map(({ outboxStatus, ...row }) => ({ ...row, sync: toSyncStatus(outboxStatus) })),
+    [data],
+  );
 }
 
 export function useSession(id: string) {
@@ -156,14 +160,16 @@ export function useSession(id: string) {
     [id],
   );
   const row = data[0];
-  if (!row) return null;
-  return {
-    ...row.session,
-    categoryName: row.categoryName,
-    sync: toSyncStatus(row.outboxStatus),
-    sessionTypes: typeRows,
-    exercises: toExerciseEntries(exerciseRows, setRows.map((r) => r.set)),
-  };
+  return useMemo(() => {
+    if (!row) return null;
+    return {
+      ...row.session,
+      categoryName: row.categoryName,
+      sync: toSyncStatus(row.outboxStatus),
+      sessionTypes: typeRows,
+      exercises: toExerciseEntries(exerciseRows, setRows.map((r) => r.set)),
+    };
+  }, [row, typeRows, exerciseRows, setRows]);
 }
 
 type SetRow = typeof exerciseSets.$inferSelect;
@@ -241,12 +247,16 @@ export type DraftRow = {
 // interrupted edit can be resumed too.
 export function useDrafts(): DraftRow[] {
   const { data } = useLiveQuery(db.select().from(drafts).orderBy(desc(drafts.updatedAt)));
-  return data.map((d) => ({
-    sessionId: d.sessionId,
-    isEdit: d.isEdit,
-    updatedAt: d.updatedAt,
-    form: parseDraftPayload(d.payload, todayKey()),
-  }));
+  return useMemo(
+    () =>
+      data.map((d) => ({
+        sessionId: d.sessionId,
+        isEdit: d.isEdit,
+        updatedAt: d.updatedAt,
+        form: parseDraftPayload(d.payload, todayKey()),
+      })),
+    [data],
+  );
 }
 
 // Training dates between two keys, one entry per session. Callers derive
@@ -259,7 +269,7 @@ export function useTrainingDates(fromKey: string, toKey: string): string[] {
       .where(and(isNull(sessions.deletedAt), between(sessions.trainingDate, fromKey, toKey))),
     [fromKey, toKey],
   );
-  return data.map((r) => r.trainingDate);
+  return useMemo(() => data.map((r) => r.trainingDate), [data]);
 }
 
 // ---------- Exercises ----------
@@ -293,7 +303,7 @@ export function useRecentExerciseIds(limit = 6): string[] {
       .limit(limit),
     [limit],
   );
-  return data.map((r) => r.exerciseId);
+  return useMemo(() => data.map((r) => r.exerciseId), [data]);
 }
 
 // ---------- Sync ----------
@@ -347,5 +357,8 @@ export function useDeletedSessions(): DeletedSessionRow[] {
       .orderBy(desc(sessions.deletedAt)),
   );
   // The query only returns rows with a deletion time; narrow the type to match.
-  return data.flatMap((row) => (row.deletedAt ? [{ ...row, deletedAt: row.deletedAt }] : []));
+  return useMemo(
+    () => data.flatMap((row) => (row.deletedAt ? [{ ...row, deletedAt: row.deletedAt }] : [])),
+    [data],
+  );
 }
