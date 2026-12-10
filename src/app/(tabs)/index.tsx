@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
@@ -12,7 +13,8 @@ import {
   useMilestones,
   useSessionFacts,
 } from '@/features/goals/queries';
-import { finishPlan } from '@/features/plans/finish';
+import { prepareFinish, type PreparedFinish } from '@/features/plans/finish';
+import { FinishSheet } from '@/features/plans/FinishSheet';
 import { usePlan, usePlanSummaries } from '@/features/plans/queries';
 import { itemCounts } from '@/features/plans/types';
 import { useDrafts, useSessionRows, useTrainingDates } from '@/features/sessions/queries';
@@ -182,9 +184,11 @@ export default function HomeScreen() {
 // A quiet card for the plan set for today. Finish shows once something is ticked.
 function TodaysPlan({ id }: { id: string }) {
   const plan = usePlan(id);
+  const [prepared, setPrepared] = useState<PreparedFinish | null>(null);
   if (!plan) return null;
   const { done, total } = itemCounts(plan.blocks);
   return (
+    <>
     <Card onPress={() => router.push({ pathname: '/plan/[id]', params: { id } })} accessibilityLabel="Open today's plan">
       <View style={styles.briefRow}>
         <Icon name="checklist" />
@@ -201,7 +205,7 @@ function TodaysPlan({ id }: { id: string }) {
         </View>
         {done > 0 ? (
           <Pressable
-            onPress={() => void finishPlan(plan)}
+            onPress={() => void prepareFinish(plan).then(setPrepared)}
             accessibilityRole="button"
             accessibilityLabel="Finish training"
             hitSlop={space.md}
@@ -215,6 +219,8 @@ function TodaysPlan({ id }: { id: string }) {
         )}
       </View>
     </Card>
+    <FinishSheet prepared={prepared} itemCount={done} onClose={() => setPrepared(null)} />
+    </>
   );
 }
 

@@ -1,7 +1,16 @@
-import { asc, eq, max } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, max, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
-import { planBlocks, planItems, plans, type PlanBlockType, type PlanItemType } from '@/db/schema';
+import {
+  exerciseSets,
+  planBlocks,
+  planItems,
+  plans,
+  sessionExercises,
+  type PlanBlockType,
+  type PlanItemType,
+  type WeightUnit,
+} from '@/db/schema';
 import { BLOCK_LABELS, type PlanTarget } from '@/features/plans/types';
 import { newId } from '@/lib/id';
 
@@ -16,6 +25,7 @@ type PlanInput = {
 };
 
 export async function createPlan(input: PlanInput): Promise<string | null> {
+  // The athlete may leave the title out: the caller passes a fallback name then.
   const title = input.title.trim();
   if (title === '') return null;
   const id = newId();
@@ -161,11 +171,28 @@ export async function moveItem(blockId: string, id: string, direction: -1 | 1): 
   });
 }
 
-// Ticking saves at once, so it survives an app restart.
-export async function setItemChecked(id: string, checked: boolean): Promise<void> {
-  const now = new Date();
+// Ticking saves at once, so it survives an app restart. The flip happens inside one SQL
+// statement, so quick taps never act on a stale copy of the line: each tap flips that
+// line's own stored state, and the screen follows the database.
+export async function toggleItemChecked(id: string): Promise<void> {
+  const now = Date.now();
   await db
     .update(planItems)
-    .set({ checkedAt: checked ? now : null, updatedAt: now })
+    .set({
+      checkedAt: sql`CASE WHEN ${planItems.checkedAt} IS NULL THEN ${now} ELSE NULL END`,
+      updatedAt: new Date(now),
+    })
     .where(eq(planItems.id, id));
+}
+
+// The unit the athlete used most recently for an exercise, else kg.
+export async function lastWeightUnit(exerciseId: string): Promise<WeightUnit> {
+  const rows = await db
+    .select({ unit: exerciseSets.weightUnit })
+    .from(exerciseSets)
+    .innerJoin(sessionExercises, eq(sessionExercises.id, exerciseSets.sessionExerciseId))
+    .where(and(eq(sessionExercises.exerciseId, exerciseId), isNotNull(exerciseSets.weightUnit)))
+    .orderBy(desc(exerciseSets.createdAt))
+    .limit(1);
+  return rows[0]?.unit ?? 'kg';
 }

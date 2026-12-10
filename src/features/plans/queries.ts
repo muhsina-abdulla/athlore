@@ -3,7 +3,7 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo } from 'react';
 
 import { db } from '@/db/client';
-import { planBlocks, planItems, plans } from '@/db/schema';
+import { drafts, planBlocks, planItems, plans } from '@/db/schema';
 import { parseTarget, type PlanBlockData, type PlanData } from '@/features/plans/types';
 
 // Every hook here is live: screens update when rows change.
@@ -104,4 +104,16 @@ export function usePlan(id: string): PlanData | null {
       blocks,
     };
   }, [planRows, blockRows, itemRows]);
+}
+
+// True while a draft with this id exists. Live: deleting the draft in Log updates it.
+export function useDraftExists(sessionId: string | null): boolean {
+  const { data } = useLiveQuery(
+    db
+      .select({ id: drafts.sessionId })
+      .from(drafts)
+      .where(eq(drafts.sessionId, sessionId ?? '')),
+    [sessionId],
+  );
+  return sessionId !== null && data.length > 0;
 }

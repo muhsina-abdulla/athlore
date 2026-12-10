@@ -2,7 +2,7 @@ import type { MaterialIconsIconName } from '@react-native-vector-icons/material-
 
 // The log form's state. It is also the draft payload, so it must stay plain JSON.
 
-import type { SetKind } from '@/db/schema';
+import type { SetKind, WeightUnit } from '@/db/schema';
 
 // One row in an exercise's set table. Values are strings so half-typed numbers
 // like "62." survive while typing; they are parsed when the session is saved.
@@ -23,6 +23,8 @@ export type ExerciseEntry = {
   // Copied from the exercise so lists and drafts show it without a lookup.
   name: string;
   kind: SetKind;
+  // Unit of a weight or load amount. Missing means kg.
+  unit?: WeightUnit;
   notes: string;
   sets: SetEntry[];
 };
@@ -172,11 +174,13 @@ export const AMOUNT_COLUMN: Record<SetKind, string | null> = {
 };
 
 // "60 kg", "+10 kg", "60 sec", "25 m". Empty when nothing was entered.
-export function formatAmount(kind: SetKind, amount: string): string {
+const weightKind = (kind: SetKind) => kind === 'reps_weight' || kind === 'added_load';
+
+export function formatAmount(kind: SetKind, amount: string, unit?: WeightUnit): string {
   const meta = KIND_META[kind];
   const value = amount.trim();
   if (!value) return '';
-  return `${meta.amountPrefix ?? ''}${value}${meta.amountLabel ? ` ${meta.amountLabel}` : ''}`;
+  return `${meta.amountPrefix ?? ''}${value}${meta.amountLabel ? ` ${weightKind(kind) && unit ? unit : meta.amountLabel}` : ''}`;
 }
 
 // "8 × 60 kg", "8 × +10 kg", "12 reps", "60 sec", "25 m". Empty parts are left out.

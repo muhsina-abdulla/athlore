@@ -27,7 +27,7 @@ type Props = {
   onDeleted?: () => void;
 };
 
-// Create a plan or change its details. Only the title is needed.
+// Create a plan or change its details. Nothing is required: the title defaults.
 export function PlanSheet({ visible, onClose, plan, onCreated, onDeleted }: Props) {
   const categories = useCategories();
   const [title, setTitle] = useState('');
@@ -49,9 +49,12 @@ export function PlanSheet({ visible, onClose, plan, onCreated, onDeleted }: Prop
     }
   }
 
+  // Typing a title is optional: without one the plan is named after its category.
+  const categoryName = categories.find((c) => c.id === categoryId)?.name;
+  const fallbackTitle = categoryName ? `${categoryName} plan` : 'Training plan';
+
   const save = async () => {
-    if (title.trim() === '') return;
-    const input = { title, plannedDate: date, categoryId, durationMinutes: duration };
+    const input = { title: title.trim() === '' ? fallbackTitle : title, plannedDate: date, categoryId, durationMinutes: duration };
     if (plan) {
       await updatePlan(plan.id, input);
     } else {
@@ -67,15 +70,15 @@ export function PlanSheet({ visible, onClose, plan, onCreated, onDeleted }: Prop
       onClose={onClose}
       title={plan ? 'Plan details' : 'New plan'}
       footer={
-        <Button title={plan ? 'Save' : 'Create plan'} onPress={save} disabled={title.trim() === ''} />
+        <Button title={plan ? 'Save' : 'Create plan'} onPress={save} />
       }
     >
       <View style={styles.body}>
         <TextField
-          label="Title"
+          label="Title (optional)"
           value={title}
           onChangeText={setTitle}
-          placeholder="Pull strength and guard drills"
+          placeholder={fallbackTitle}
           returnKeyType="done"
           onSubmitEditing={save}
         />

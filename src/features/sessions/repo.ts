@@ -44,7 +44,7 @@ const toNumber = (value: string): number | null => {
 
 // Maps a set from the form to its columns. Which column holds the main number
 // depends on the exercise's kind. Sets with nothing entered are dropped.
-function setColumns(kind: SetKind, set: SetEntry) {
+function setColumns(kind: SetKind, set: SetEntry, unit: 'kg' | 'lb' = 'kg') {
   const reps = toInt(set.reps);
   const amount = toNumber(set.amount);
   const base = {
@@ -57,9 +57,9 @@ function setColumns(kind: SetKind, set: SetEntry) {
   };
   switch (kind) {
     case 'reps_weight':
-      return { ...base, reps, weight: amount, weightUnit: amount === null ? null : ('kg' as const) };
+      return { ...base, reps, weight: amount, weightUnit: amount === null ? null : unit };
     case 'added_load':
-      return { ...base, reps, addedLoad: amount, weightUnit: amount === null ? null : ('kg' as const) };
+      return { ...base, reps, addedLoad: amount, weightUnit: amount === null ? null : unit };
     case 'bodyweight':
       return { ...base, reps };
     case 'time':
@@ -94,7 +94,15 @@ export async function saveDraft(sessionId: string, isEdit: boolean, form: Sessio
 }
 
 export async function deleteDraft(sessionId: string) {
-  await db.delete(drafts).where(eq(drafts.sessionId, sessionId));
+  db.transaction((tx) => {
+    tx.delete(drafts).where(eq(drafts.sessionId, sessionId)).run();
+    // A plan whose "Finish training" draft is gone lets go of it, so the next Finish
+    // starts a fresh one. A plan already done keeps its link to the saved session.
+    tx.update(plans)
+      .set({ loggedSessionId: null, updatedAt: new Date() })
+      .where(and(eq(plans.loggedSessionId, sessionId), isNull(plans.doneAt)))
+      .run();
+  });
 }
 
 export async function getDraft(sessionId: string) {
@@ -236,7 +244,7 @@ export async function saveSession(sessionId: string, form: SessionForm): Promise
               position: i,
               kind: entry.kind,
               isTop: set.isTop,
-              ...setColumns(entry.kind, set),
+              ...setColumns(entry.kind, set, entry.unit),
               createdAt: now,
               updatedAt: now,
             })),

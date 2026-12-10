@@ -28,14 +28,6 @@ function amountText(kind: SetKind, amount: number | undefined): string {
   return kind === 'bodyweight' ? '' : String(amount);
 }
 
-// Planned minutes, or the span between the first and last tick if that is shorter.
-export function draftDuration(planned: number | null, checkTimes: number[]): number | null {
-  if (checkTimes.length < 2) return planned;
-  const span = Math.ceil((Math.max(...checkTimes) - Math.min(...checkTimes)) / 60000);
-  if (span <= 0) return planned;
-  return planned === null ? span : Math.min(planned, span);
-}
-
 export function planToDraft(plan: PlanData, { newId, today }: Options): SessionForm {
   const form = emptyForm(plan.plannedDate < today ? plan.plannedDate : today);
   form.categoryId = plan.categoryId;
@@ -44,7 +36,6 @@ export function planToDraft(plan: PlanData, { newId, today }: Options): SessionF
   const typeIds = new Set<string>();
   const exercises: ExerciseEntry[] = [];
   const techniques: string[] = [];
-  const checkTimes: number[] = [];
 
   const blocks = [...plan.blocks].sort((a, b) => a.position - b.position);
   for (const block of blocks) {
@@ -57,7 +48,6 @@ export function planToDraft(plan: PlanData, { newId, today }: Options): SessionF
     if (sessionType) typeIds.add(sessionType);
 
     for (const item of items) {
-      if (item.checkedAt !== null) checkTimes.push(item.checkedAt);
       if (item.itemType === 'exercise' && item.exerciseId) {
         const kind: SetKind = item.target?.kind ?? 'reps_weight';
         const sets = item.target?.sets;
@@ -68,6 +58,7 @@ export function planToDraft(plan: PlanData, { newId, today }: Options): SessionF
           exerciseId: item.exerciseId,
           name: item.text,
           kind,
+          ...(item.target?.unit ? { unit: item.target.unit } : {}),
           notes: '',
           // One row for the planned sets, editable afterwards. A set row with nothing
           // in it is dropped on save, so a target-less exercise stays just a name.
@@ -85,6 +76,11 @@ export function planToDraft(plan: PlanData, { newId, today }: Options): SessionF
         });
       } else if (item.itemType === 'technique' || item.itemType === 'drill') {
         techniques.push(item.text);
+      } else {
+        // Anything else that was ticked (warm-up, conditioning, rehab, notes...) is kept
+        // as a line in "Techniques learned", with its block name, so nothing is lost.
+        // An exercise line with no picked exercise lands here too.
+        techniques.push(`${block.title}: ${item.text}`);
       }
     }
   }
@@ -92,6 +88,7 @@ export function planToDraft(plan: PlanData, { newId, today }: Options): SessionF
   form.sessionTypeIds = [...typeIds];
   form.exercises = exercises;
   form.techniques = techniques.join('\n');
-  form.durationMinutes = draftDuration(plan.durationMinutes, checkTimes);
+  // The planned duration, or none. The time between ticks says nothing about the session.
+  form.durationMinutes = plan.durationMinutes;
   return form;
 }

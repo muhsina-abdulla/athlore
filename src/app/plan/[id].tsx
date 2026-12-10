@@ -1,21 +1,25 @@
 // TODO(design): Plan
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { Button, Card, Chip, Icon, ProgressBar, StackScreen, Txt } from '@/components/ui';
-import { finishPlan } from '@/features/plans/finish';
+import { prepareFinish, type PreparedFinish } from '@/features/plans/finish';
+import { FinishSheet } from '@/features/plans/FinishSheet';
 import { PlanBlockCard } from '@/features/plans/PlanBlockCard';
 import { PlanSheet } from '@/features/plans/PlanSheet';
-import { usePlan } from '@/features/plans/queries';
-import { addBlock, addItem } from '@/features/plans/repo';
+import { useDraftExists, usePlan } from '@/features/plans/queries';
+import { addBlock, addItem, lastWeightUnit } from '@/features/plans/repo';
 import { BLOCK_LABELS, itemCounts } from '@/features/plans/types';
-import { PLAN_BLOCK_TYPES } from '@/db/schema';
+import { PLAN_BLOCK_TYPES, type PlanBlockType } from '@/db/schema';
 import { ExercisePickerSheet, type PickedExercise } from '@/features/sessions/ExercisePickerSheet';
 import { formatDuration } from '@/features/sessions/formState';
 import { useCategories } from '@/features/sessions/queries';
 import { formatDateRow } from '@/lib/dates';
 import { size, space } from '@/theme/tokens';
+
+const COMMON_BLOCKS: PlanBlockType[] = ['warmup', 'technique', 'drill', 'strength'];
 
 export default function PlanScreen() {
   const { id, edit } = useLocalSearchParams<{ id: string; edit?: string }>();
@@ -25,7 +29,14 @@ export default function PlanScreen() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   // The block an exercise is being picked for.
   const [pickingFor, setPickingFor] = useState<string | null>(null);
+  const closedOnPressIn = useRef(false);
   const [finishing, setFinishing] = useState(false);
+  const [prepared, setPreparedFinish] = useState<PreparedFinish | null>(null);
+  const [moreBlocks, setMoreBlocks] = useState(false);
+  // The block or line being edited (shows its reorder arrows).
+  const [activeId, setActiveId] = useState<string | null>(null);
+  // Live: false as soon as the draft is deleted in Log.
+  const draftWaiting = useDraftExists(plan?.loggedSessionId ?? null);
 
   if (!plan) {
     return (
@@ -49,19 +60,22 @@ export default function PlanScreen() {
 
   const pickExercise = (exercise: PickedExercise) => {
     if (!pickingFor) return;
-    void addItem(pickingFor, {
-      itemType: 'exercise',
-      text: exercise.name,
-      exerciseId: exercise.id,
-      target: { kind: exercise.defaultKind },
-    });
+    const blockId = pickingFor;
+    void lastWeightUnit(exercise.id).then((unit) =>
+      addItem(blockId, {
+        itemType: 'exercise',
+        text: exercise.name,
+        exerciseId: exercise.id,
+        target: { kind: exercise.defaultKind, unit },
+      }),
+    );
   };
 
   const finish = async () => {
     if (finishing) return;
     setFinishing(true);
     try {
-      await finishPlan(plan);
+      setPreparedFinish(await prepareFinish(plan));
     } finally {
       setFinishing(false);
     }
@@ -79,7 +93,18 @@ export default function PlanScreen() {
       headerRight={
         plan.doneAt === null ? (
           <Pressable
-            onPress={() => setEditing((e) => !e)}
+            // On press-in: with the keyboard open, the layout moves as it closes and the
+            // release could land elsewhere, which needed a second tap.
+            onPressIn={() => {
+              if (!editing) return;
+              closedOnPressIn.current = true;
+              Keyboard.dismiss();
+              setEditing(false);
+            }}
+            onPress={() => {
+              if (closedOnPressIn.current) closedOnPressIn.current = false;
+              else setEditing(true);
+            }}
             accessibilityRole="button"
             accessibilityLabel={editing ? 'Done editing' : 'Edit plan'}
             hitSlop={space.md}
@@ -115,9 +140,9 @@ export default function PlanScreen() {
               </Txt>
             </Pressable>
           ) : null}
-          {plan.doneAt === null && plan.loggedSessionId ? (
+          {plan.doneAt === null && draftWaiting ? (
             <Txt variant="caption" color="textSecondary">
-              A draft of this training is waiting in Log. Finish training opens it.
+              A draft of this training is waiting. Finish training opens it.
             </Txt>
           ) : null}
         </View>
@@ -145,6 +170,8 @@ export default function PlanScreen() {
           editing={editing}
           isFirst={i === 0}
           isLast={i === plan.blocks.length - 1}
+          activeId={activeId}
+          onActivate={setActiveId}
           onAddExercise={() => setPickingFor(block.id)}
         />
       ))}
@@ -155,13 +182,30 @@ export default function PlanScreen() {
             Add a block
           </Txt>
           <View style={styles.chips}>
-            {PLAN_BLOCK_TYPES.map((type) => (
+            {COMMON_BLOCKS.map((type) => (
               <Chip key={type} label={BLOCK_LABELS[type]} icon="add" onPress={() => void addBlock(plan.id, type)} />
             ))}
+            <Chip label="More" onPress={() => setMoreBlocks(true)} />
           </View>
         </View>
       ) : null}
 
+      <BottomSheet visible={moreBlocks} onClose={() => setMoreBlocks(false)} title="Add a block">
+        <View style={styles.chips}>
+          {PLAN_BLOCK_TYPES.filter((t) => !COMMON_BLOCKS.includes(t)).map((type) => (
+            <Chip
+              key={type}
+              label={BLOCK_LABELS[type]}
+              icon="add"
+              onPress={() => {
+                setMoreBlocks(false);
+                void addBlock(plan.id, type);
+              }}
+            />
+          ))}
+        </View>
+      </BottomSheet>
+      <FinishSheet prepared={prepared} itemCount={done} onClose={() => setPreparedFinish(null)} />
       <PlanSheet
         visible={detailsOpen}
         onClose={() => setDetailsOpen(false)}

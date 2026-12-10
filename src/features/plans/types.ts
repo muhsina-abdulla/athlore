@@ -1,4 +1,4 @@
-import type { PlanBlockType, PlanItemType, SetKind } from '@/db/schema';
+import type { PlanBlockType, PlanItemType, SetKind, WeightUnit } from '@/db/schema';
 
 // What an exercise item aims for. All optional: a plan never has to be exact.
 // `amount` means what the exercise's kind means: kg for weight and load, seconds for
@@ -8,6 +8,8 @@ export type PlanTarget = {
   sets?: number;
   reps?: number;
   amount?: number;
+  // The weight unit for kg-type amounts. Missing means kg.
+  unit?: WeightUnit;
 };
 
 export type PlanItemData = {
@@ -95,7 +97,7 @@ export function parseTarget(json: string | null): PlanTarget | null {
 export function formatTarget(target: PlanTarget | null): string {
   if (!target) return '';
   const { sets, reps, amount, kind } = target;
-  const unit = kind === 'time' ? 'sec' : kind === 'distance' ? 'm' : kind === 'bodyweight' ? '' : 'kg';
+  const unit = kind === 'time' ? 'sec' : kind === 'distance' ? 'm' : kind === 'bodyweight' ? '' : (target.unit ?? 'kg');
   const load = amount !== undefined ? `${kind === 'added_load' ? '+' : ''}${amount}${unit ? ` ${unit}` : ''}` : '';
   const parts = [sets !== undefined ? String(sets) : '', reps !== undefined ? String(reps) : '', load].filter(
     (p) => p !== '',
