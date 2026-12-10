@@ -6,8 +6,11 @@ import 'expo-sqlite/localStorage/install';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+import { isQaMode } from '@/lib/qaMode';
+
+// QA mode never talks to the server: test data must not reach the real account.
+const url = isQaMode ? undefined : process.env.EXPO_PUBLIC_SUPABASE_URL;
+const anonKey = isQaMode ? undefined : process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
 // Without both values (a .env file, see .env.example) the app still works fully on
 // the phone: there is just no sign-in and no sync.
