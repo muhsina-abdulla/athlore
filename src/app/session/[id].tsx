@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
-import { Button, Card, Chip, Icon, Stars, StackScreen, SyncBadge, Txt } from '@/components/ui';
+import { Button, Card, Icon, Stars, StackScreen, SyncBadge, Txt } from '@/components/ui';
 import {
   canSave,
   formatDuration,
@@ -180,7 +180,10 @@ export default function SessionDetailScreen() {
 
 function SessionReadView({ session }: { session: SessionDetail }) {
   const mood = MOODS.find((m) => m.value === session.moodScale);
-  const meta = [session.categoryName, formatDuration(session.durationMinutes)].filter(Boolean);
+  const types = session.sessionTypes.map((t) => t.name).join(', ');
+  const metaLine = [session.categoryName, formatDuration(session.durationMinutes), types]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <View style={styles.read}>
@@ -196,15 +199,10 @@ function SessionReadView({ session }: { session: SessionDetail }) {
         <SyncBadge status={session.sync} />
       </View>
 
-      {meta.length > 0 || session.sessionTypes.length > 0 ? (
-        <View style={styles.chips}>
-          {meta.map((m) => (
-            <Chip key={m} label={m as string} selected />
-          ))}
-          {session.sessionTypes.map((t) => (
-            <Chip key={t.id} label={t.name} />
-          ))}
-        </View>
+      {metaLine ? (
+        <Txt variant="bodySm" color="textSecondary">
+          {metaLine}
+        </Txt>
       ) : null}
 
       <TextBlock title="Techniques learned" text={session.techniques} />
@@ -320,7 +318,6 @@ const styles = StyleSheet.create({
   footer: { gap: space.sm },
   read: { gap: space.md },
   block: { gap: space.xs },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   rating: { gap: space.sm, paddingTop: space.sm },
   blockText: { paddingTop: space.sm },
   // Full width and right-aligned (not shrink-wrapped), so the whole name always shows.

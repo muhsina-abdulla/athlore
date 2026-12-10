@@ -75,10 +75,25 @@ export function BottomSheet({ visible, onClose, title, children, footer }: Botto
               <Icon name="close" size={size.iconLg} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="none"
+          >
             {children}
           </ScrollView>
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
+          {footer ? (
+            // A non-scrolling ScrollView so a tap on the footer button acts at once,
+            // exactly like taps inside the body, instead of first dismissing the keyboard.
+            <ScrollView
+              style={styles.footerScroll}
+              contentContainerStyle={styles.footer}
+              keyboardShouldPersistTaps="handled"
+              scrollEnabled={false}
+            >
+              {footer}
+            </ScrollView>
+          ) : null}
         </View>
       </View>
     </Modal>
@@ -110,5 +125,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   content: { paddingHorizontal: space.screen, gap: space.md },
+  footerScroll: { flexGrow: 0 },
   footer: { paddingHorizontal: space.screen, paddingTop: space.lg },
 });

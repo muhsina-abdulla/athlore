@@ -21,6 +21,7 @@ import { useAuth } from '@/auth/store';
 import { initialsOf } from '@/auth/user';
 import { KeyboardScrollView } from '@/components/KeyboardScrollView';
 import { useAvatarUri } from '@/features/profile/photo';
+import { isSyncConfigured } from '@/lib/supabase';
 
 import {
   colors,
@@ -318,7 +319,8 @@ export function SectionTitle({ title, action }: SectionTitleProps) {
 export type SyncStatus = 'pending' | 'failed' | 'synced';
 
 export function SyncBadge({ status, onRetry }: { status: SyncStatus; onRetry?: () => void }) {
-  if (status === 'synced') return null;
+  // Nothing syncs when no server is configured, so there is nothing to wait for.
+  if (!isSyncConfigured || status === 'synced') return null;
   if (status === 'pending') {
     return (
       <View style={styles.row}>

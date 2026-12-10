@@ -32,7 +32,7 @@ export default function AskScreen() {
         <SectionTitle title="Before class" />
         <Card onPress={() => router.push('/brief')} accessibilityLabel="Open before-class brief">
           <View style={styles.row}>
-            <Icon name="sports-mma" />
+            <Icon name="fact-check" />
             <View style={styles.flex}>
               <Txt variant="label">Your notes for the next class</Txt>
               <Txt variant="caption" color="textSecondary">

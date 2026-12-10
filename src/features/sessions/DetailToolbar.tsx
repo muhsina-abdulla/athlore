@@ -10,7 +10,7 @@ type DetailToolbarProps = {
 };
 
 // Sits above the keyboard while a detail section is open: jump to the next
-// section, or finish.
+// section, or hide the keyboard (the open section and scroll position stay).
 export function DetailToolbar({ openSection, onOpenSection }: DetailToolbarProps) {
   const next = nextSection(openSection);
   return (
@@ -31,10 +31,7 @@ export function DetailToolbar({ openSection, onOpenSection }: DetailToolbarProps
         <View style={styles.flex} />
       )}
       <Pressable
-        onPress={() => {
-          Keyboard.dismiss();
-          onOpenSection(null);
-        }}
+        onPress={() => Keyboard.dismiss()}
         accessibilityRole="button"
         accessibilityLabel="Done"
         hitSlop={space.md}

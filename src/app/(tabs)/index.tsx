@@ -120,7 +120,7 @@ export default function HomeScreen() {
       {rows.length > 0 ? (
         <Card onPress={() => router.push('/brief')} accessibilityLabel="Open before-class brief">
           <View style={styles.briefRow}>
-            <Icon name="sports-mma" />
+            <Icon name="fact-check" />
             <View style={styles.briefText}>
               <Txt variant="label">Before class</Txt>
               <Txt variant="caption" color="textSecondary">

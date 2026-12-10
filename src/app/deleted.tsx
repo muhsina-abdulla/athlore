@@ -64,7 +64,7 @@ export default function DeletedSessionsScreen() {
       }
     >
       <Txt variant="bodySm" color="textSecondary">
-        {`Deleted sessions stay here for ${DELETED_RETENTION_DAYS} days, then are removed for good. Restore one to bring it back exactly as it was.`}
+        {`Sessions are removed for good after ${DELETED_RETENTION_DAYS} days.`}
       </Txt>
 
       {error ? (
