@@ -271,3 +271,85 @@ export const coaches = sqliteTable(
   },
   (t) => [uniqueIndex('coaches_name_idx').on(sql`lower(${t.name})`)],
 );
+
+// ---------- Plans ----------
+// Not synced yet: they live on this phone until their Supabase tables and outbox
+// entries are built (see docs/roadmap.md). Blocks and items are removed for real
+// (nothing syncs them yet); only a plan is soft-deleted.
+
+export const PLAN_BLOCK_TYPES = [
+  'warmup',
+  'strength',
+  'technique',
+  'drill',
+  'conditioning',
+  'mobility',
+  'rehab',
+  'sparring',
+  'cooldown',
+  'note',
+] as const;
+export type PlanBlockType = (typeof PLAN_BLOCK_TYPES)[number];
+
+export const PLAN_ITEM_TYPES = ['exercise', 'technique', 'drill', 'note'] as const;
+export type PlanItemType = (typeof PLAN_ITEM_TYPES)[number];
+
+// One planned session on one day. It becomes a log entry through "Finish training".
+export const plans = sqliteTable(
+  'plans',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    // 'YYYY-MM-DD', the day the athlete plans to train.
+    plannedDate: text('planned_date').notNull(),
+    categoryId: text('category_id').references(() => categories.id),
+    durationMinutes: integer('duration_minutes'),
+    source: text('source', { enum: ['manual'] })
+      .notNull()
+      .default('manual'),
+    // Set once the logged session is saved.
+    doneAt: integer('done_at', { mode: 'timestamp_ms' }),
+    // The session (or its draft) made from this plan.
+    loggedSessionId: text('logged_session_id'),
+    ...timestamps,
+  },
+  (t) => [index('plans_date_idx').on(t.plannedDate)],
+);
+
+// A typed section of a plan: warm-up, strength, technique, rehab...
+export const planBlocks = sqliteTable(
+  'plan_blocks',
+  {
+    id: text('id').primaryKey(),
+    planId: text('plan_id')
+      .notNull()
+      .references(() => plans.id),
+    position: integer('position').notNull(),
+    type: text('type', { enum: PLAN_BLOCK_TYPES }).notNull(),
+    title: text('title').notNull(),
+    createdAt: timestamps.createdAt,
+    updatedAt: timestamps.updatedAt,
+  },
+  (t) => [index('plan_blocks_plan_idx').on(t.planId)],
+);
+
+// One tick-able line in a block.
+export const planItems = sqliteTable(
+  'plan_items',
+  {
+    id: text('id').primaryKey(),
+    blockId: text('block_id')
+      .notNull()
+      .references(() => planBlocks.id),
+    position: integer('position').notNull(),
+    itemType: text('item_type', { enum: PLAN_ITEM_TYPES }).notNull(),
+    text: text('text').notNull(),
+    exerciseId: text('exercise_id').references(() => exercises.id),
+    // JSON (see features/plans/target.ts): sets, reps and load, or time, distance.
+    target: text('target'),
+    checkedAt: integer('checked_at', { mode: 'timestamp_ms' }),
+    createdAt: timestamps.createdAt,
+    updatedAt: timestamps.updatedAt,
+  },
+  (t) => [index('plan_items_block_idx').on(t.blockId)],
+);

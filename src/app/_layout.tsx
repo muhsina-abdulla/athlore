@@ -73,6 +73,7 @@ function AppStack() {
         <Stack.Screen name="deleted" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="brief" />
+        <Stack.Screen name="plan/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={!allowed}>
         <Stack.Screen name="sign-in" />

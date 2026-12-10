@@ -12,6 +12,9 @@ import {
   useMilestones,
   useSessionFacts,
 } from '@/features/goals/queries';
+import { finishPlan } from '@/features/plans/finish';
+import { usePlan, usePlanSummaries } from '@/features/plans/queries';
+import { itemCounts } from '@/features/plans/types';
 import { useDrafts, useSessionRows, useTrainingDates } from '@/features/sessions/queries';
 import { resumeDraft } from '@/features/sessions/resume';
 import { addDays, todayKey, weekStartKey } from '@/lib/dates';
@@ -36,6 +39,7 @@ export default function HomeScreen() {
   const goals = useGoals();
   const milestones = useMilestones();
   const facts = useSessionFacts();
+  const todaysPlanId = usePlanSummaries().find((p) => p.plannedDate === today && p.doneAt === null)?.id;
 
   const dateLabel = now.toLocaleDateString('en-US', {
     weekday: 'long',
@@ -76,6 +80,8 @@ export default function HomeScreen() {
           </Txt>
         </Pressable>
       ) : null}
+
+      {todaysPlanId ? <TodaysPlan id={todaysPlanId} /> : null}
 
       {isEmpty ? (
         <EmptyState
@@ -170,6 +176,45 @@ export default function HomeScreen() {
         </View>
       ) : null}
     </TabScreen>
+  );
+}
+
+// A quiet card for the plan set for today. Finish shows once something is ticked.
+function TodaysPlan({ id }: { id: string }) {
+  const plan = usePlan(id);
+  if (!plan) return null;
+  const { done, total } = itemCounts(plan.blocks);
+  return (
+    <Card onPress={() => router.push({ pathname: '/plan/[id]', params: { id } })} accessibilityLabel="Open today's plan">
+      <View style={styles.briefRow}>
+        <Icon name="checklist" />
+        <View style={styles.briefText}>
+          <Txt variant="caption" color="textSecondary">
+            {"Today's plan"}
+          </Txt>
+          <Txt variant="label" numberOfLines={1}>
+            {plan.title}
+          </Txt>
+          {total > 0 ? (
+            <Txt variant="caption" color="textSecondary">{`${done} of ${total} done`}</Txt>
+          ) : null}
+        </View>
+        {done > 0 ? (
+          <Pressable
+            onPress={() => void finishPlan(plan)}
+            accessibilityRole="button"
+            accessibilityLabel="Finish training"
+            hitSlop={space.md}
+          >
+            <Txt variant="bodySm" color="accent">
+              Finish
+            </Txt>
+          </Pressable>
+        ) : (
+          <Icon name="chevron-right" />
+        )}
+      </View>
+    </Card>
   );
 }
 
