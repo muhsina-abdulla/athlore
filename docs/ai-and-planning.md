@@ -1,6 +1,6 @@
 # Ask, plans and programs: approved plan
 
-Approved on 2026-11-29. Step 1 (restructure without AI) is done; step 2 is next.
+Approved on 2026-11-29. Steps 1 (restructure without AI) and 2 (plans without AI) are done; step 3 (AI foundation) is next. Step 2 opens the Log screen with the draft rather than a separate quick-finish sheet; programs are not built yet.
 
 ## Context
 Progress today shows goals with a winding milestone map. Insights shows statistics only, with no AI. Both screens are marked `// TODO(design)`.

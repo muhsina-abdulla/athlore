@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Card, Icon, SectionTitle, TabScreen, Txt } from '@/components/ui';
+import { PlansSection } from '@/features/plans/PlansSection';
 import { space } from '@/theme/tokens';
 
 // "What should I know or do next?" The AI chat and planner arrive in later steps (see
@@ -22,6 +23,8 @@ export default function AskScreen() {
           </View>
         </View>
       </Card>
+
+      <PlansSection />
 
       <View style={styles.section}>
         <SectionTitle title="Before class" />

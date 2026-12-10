@@ -15,21 +15,23 @@ type DatePickerSheetProps = {
   onClose: () => void;
   onPick: (dateKey: string) => void;
   title?: string;
+  // Plans look ahead; a logged session never can.
+  allowFuture?: boolean;
 };
 
 // A calendar in the app's own style. Training can't be logged in the future, so
 // later days are disabled. Weeks start on Monday.
-export function DatePickerSheet({ visible, value, onClose, onPick, title = 'Training date' }: DatePickerSheetProps) {
+export function DatePickerSheet({ visible, value, onClose, onPick, title = 'Training date', allowFuture }: DatePickerSheetProps) {
   return (
     <BottomSheet visible={visible} onClose={onClose} title={title}>
-      <Calendar value={value} onClose={onClose} onPick={onPick} />
+      <Calendar value={value} onClose={onClose} onPick={onPick} allowFuture={allowFuture} />
     </BottomSheet>
   );
 }
 
-type CalendarProps = Pick<DatePickerSheetProps, 'value' | 'onClose' | 'onPick'>;
+type CalendarProps = Pick<DatePickerSheetProps, 'value' | 'onClose' | 'onPick' | 'allowFuture'>;
 
-function Calendar({ value, onClose, onPick }: CalendarProps) {
+function Calendar({ value, onClose, onPick, allowFuture }: CalendarProps) {
   const today = todayKey();
   const todayDate = fromDateKey(today);
   const selected = fromDateKey(value);
@@ -37,6 +39,7 @@ function Calendar({ value, onClose, onPick }: CalendarProps) {
   const [view, setView] = useState({ year: selected.getFullYear(), month: selected.getMonth() });
 
   const atLatestMonth =
+    !allowFuture &&
     view.year === todayDate.getFullYear() && view.month === todayDate.getMonth();
 
   const shiftMonth = (delta: number) => {
@@ -90,7 +93,7 @@ function Calendar({ value, onClose, onPick }: CalendarProps) {
         ))}
         {monthDays(view.year, view.month).map((key, i) => {
           if (key === null) return <View key={`b${i}`} style={styles.cell} />;
-          const future = key > today;
+          const future = !allowFuture && key > today;
           const isSelected = key === value;
           const isToday = key === today;
           return (
@@ -128,11 +131,19 @@ function Calendar({ value, onClose, onPick }: CalendarProps) {
 
       <View style={styles.quick}>
         <Chip label="Today" selected={value === today} onPress={() => pick(today)} />
-        <Chip
-          label="Yesterday"
-          selected={value === addDays(today, -1)}
-          onPress={() => pick(addDays(today, -1))}
-        />
+        {allowFuture ? (
+          <Chip
+            label="Tomorrow"
+            selected={value === addDays(today, 1)}
+            onPress={() => pick(addDays(today, 1))}
+          />
+        ) : (
+          <Chip
+            label="Yesterday"
+            selected={value === addDays(today, -1)}
+            onPress={() => pick(addDays(today, -1))}
+          />
+        )}
       </View>
     </>
   );
