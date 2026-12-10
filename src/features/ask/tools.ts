@@ -36,7 +36,6 @@ import {
 import { buildHistoryWhere } from '@/features/sessions/historyFilter';
 
 // Any Drizzle SQLite database with this schema: the phone's (expo-sqlite) or a test one.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AskDb = BaseSQLiteDatabase<'sync', any, typeof schema>;
 
 export class Refs {

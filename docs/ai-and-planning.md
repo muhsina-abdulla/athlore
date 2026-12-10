@@ -1,6 +1,24 @@
 # Ask, plans and programs: approved plan
 
-Approved on 2026-11-29. Steps 1 (restructure without AI) and 2 (plans without AI) are done; step 3 (AI foundation) is next. Step 2 opens the Log screen with the draft rather than a separate quick-finish sheet; programs are not built yet.
+Approved on 2026-11-29. Steps 1 (restructure without AI) and 2 (plans without AI) are done; step 3 (AI foundation) is built and waiting for the owner to deploy it (steps below); step 4 is next. Step 2 opens the Log screen with the draft rather than a separate quick-finish sheet; programs are not built yet.
+
+## Step 3 status: AI foundation (built, not deployed)
+Built: the `ask` Edge Function (`supabase/functions/ask/`), the `ai_usage` migration, the client and tool loop (`src/features/ask/`), the local `ask_messages` table and the chat screen `src/app/ask-chat.tsx`. The Ask tab does not link to it yet: add an entry point to `/ask-chat`. Action cards are step 4.
+
+Groq facts used:
+- API: OpenAI-compatible, `https://api.groq.com/openai/v1/chat/completions`. Models `openai/gpt-oss-120b`, fallback `openai/gpt-oss-20b`; both support tool calling and JSON mode.
+- Structured outputs cannot be combined with tool use or streaming, so the tool loop runs first and the final answer is a separate JSON-mode call (skipped when the model already answered in the right format).
+- Services Agreement section 4.2 forbids training on inputs and outputs. Zero Data Retention is enabled by the owner.
+- Free limits: 30 req/min, 1,000 req/day, 8,000 tokens/min, 200,000 tokens/day per organisation.
+- `note` is a fourth block label, used only for short declines and clarifications that claim nothing about the records.
+
+Deploy steps (owner):
+1. `npx supabase login`, then `npx supabase link --project-ref <ref>` (the ref is in the Supabase dashboard URL).
+2. Run `supabase/migrations/20261210000100_ai_usage.sql` in the SQL editor.
+3. `npx supabase secrets set GROQ_API_KEY=<paste key here>` (never paste it in chat or a file).
+4. `npx supabase functions deploy ask` (JWT verification stays on, the default).
+5. Rebuild the app (a normal EAS build; no new native code) and open `/ask-chat`.
+Not verified without the key and a deploy: the real Groq responses (429 body wording, `retry-after` header), the Deno type-check (Deno was not installed), and the Supabase wiring in `index.ts`.
 
 ## Context
 Progress today shows goals with a winding milestone map. Insights shows statistics only, with no AI. Both screens are marked `// TODO(design)`.
