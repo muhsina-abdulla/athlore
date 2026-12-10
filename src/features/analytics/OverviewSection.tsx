@@ -4,6 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';
 import { Card, Icon, SectionTitle, Txt } from '@/components/ui';
 import { ConsistencyGrid } from '@/features/analytics/ConsistencyGrid';
+import { DurationChart } from '@/features/analytics/DurationChart';
+import { computeDurationTrend } from '@/features/analytics/durationTrend';
+import { ExerciseList } from '@/features/analytics/ExerciseList';
 import { useStatFacts } from '@/features/analytics/queries';
 import { ShareRows } from '@/features/analytics/ShareRows';
 import {
@@ -36,6 +39,10 @@ export function OverviewSection() {
   const [range, setRange] = useState<RangeKey>('12w');
   const today = todayKey();
   const stats = useMemo(() => computeStats(facts, range, today), [facts, range, today]);
+  const durationTrend = useMemo(
+    () => computeDurationTrend(facts, range, today),
+    [facts, range, today],
+  );
   const sessionsByDay = useMemo(() => {
     const map = new Map<string, number>();
     for (const f of facts) {
@@ -88,6 +95,15 @@ export function OverviewSection() {
               </Txt>
             ) : null}
           </Card>
+
+          {stats.withDuration > 0 ? (
+            <View style={styles.section}>
+              <SectionTitle title={range === 'all' ? 'Hours per month' : 'Hours per week'} />
+              <Card>
+                <DurationChart trend={durationTrend} />
+              </Card>
+            </View>
+          ) : null}
 
           <View style={styles.section}>
             <SectionTitle title="Consistency" />
@@ -151,6 +167,8 @@ export function OverviewSection() {
               </Card>
             </View>
           ) : null}
+
+          <ExerciseList />
 
           <Txt variant="caption" color="textTertiary">
             Worked out from the sessions you logged, by training date.
