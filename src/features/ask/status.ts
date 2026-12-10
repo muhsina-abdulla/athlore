@@ -49,8 +49,9 @@ export function statusLine(s: AiState, now: number = Date.now()): string {
       return at ? `Daily limit reached, resets at ${at}` : 'Daily limit reached';
     }
     case 'busy': {
-      const secs = s.retryAt ? Math.max(1, Math.ceil((s.retryAt - now) / 1000)) : null;
-      return secs ? `AI busy, try again in ${secs} s` : 'AI busy, try again shortly';
+      if (s.retryAt === null) return 'AI busy, try again shortly';
+      const secs = Math.ceil((s.retryAt - now) / 1000);
+      return secs > 0 ? `AI busy, try again in ${secs} s` : 'You can ask again now';
     }
     case 'unknown':
       return '';

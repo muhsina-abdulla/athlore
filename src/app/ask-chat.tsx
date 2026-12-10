@@ -1,6 +1,6 @@
 // TODO(design): Ask chat
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { db } from '@/db/client';
@@ -69,23 +69,30 @@ export default function AskChatScreen() {
   const ai = useAiStatus();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  // A ref as well as state: two quick taps both see the old `busy` state before a re-render.
+  const sending = useRef(false);
   const [, tick] = useState(0);
 
-  // Counts the "busy" seconds down.
+  // Counts the "busy" seconds down, and stops once the wait is over.
   useEffect(() => {
-    if (ai.status !== 'busy') return;
-    const t = setInterval(() => tick((n) => n + 1), 1000);
+    if (ai.status !== 'busy' || ai.retryAt === null) return;
+    const retryAt = ai.retryAt;
+    const t = setInterval(() => {
+      tick((n) => n + 1);
+      if (Date.now() >= retryAt) clearInterval(t);
+    }, 1000);
     return () => clearInterval(t);
-  }, [ai.status]);
+  }, [ai.status, ai.retryAt]);
 
   async function send(question: string) {
     const q = question.trim();
-    if (!q || busy) return;
+    if (!q || sending.current) return;
+    sending.current = true;
     setText('');
     setBusy(true);
     const history = chat.map((m) => ({ role: m.role, text: m.text }));
-    saveUserMessage(q);
     try {
+      saveUserMessage(q);
       const outcome = await runAsk({ question: q, history, db, today: todayKey(), call: callAsk });
       useAiStatus.getState().apply(outcome);
       if (outcome.kind === 'answer') {
@@ -95,7 +102,15 @@ export default function AskChatScreen() {
       } else {
         saveAnswer(note(STATUS_NOTICE[outcome.status] ?? STATUS_NOTICE.provider_down));
       }
+    } catch {
+      // The question is saved; give it a reply instead of leaving it hanging.
+      try {
+        saveAnswer(note(STATUS_NOTICE.provider_down));
+      } catch {
+        // Nothing more to do: the database itself is failing.
+      }
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -118,6 +133,7 @@ export default function AskChatScreen() {
     <StackScreen
       title="Ask"
       footer={footer}
+      stickToBottom
     >
       {chat.length === 0 ? (
         <View style={styles.list}>

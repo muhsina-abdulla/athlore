@@ -31,20 +31,25 @@ const deps: AskDeps = {
     return error || !data.user ? null : data.user.id;
   },
   getUsage: async (userId, day) => {
-    const { data } = await admin
+    const { data, error } = await admin
       .from('ai_usage')
       .select('tokens_used, requests')
       .eq('user_id', userId)
       .eq('day', day)
       .maybeSingle();
+    // Fail closed: an unreadable count (table missing, database down) must not mean
+    // "nothing used today", or the budget would silently stop applying.
+    if (error) throw new Error(`ai_usage read failed: ${error.code ?? 'unknown'}`);
     return { tokens: data?.tokens_used ?? 0, requests: data?.requests ?? 0 };
   },
   addUsage: async (userId, day, tokens) => {
-    const { data } = await admin.rpc('ai_add_usage', {
+    const { data, error } = await admin.rpc('ai_add_usage', {
       p_user: userId,
       p_day: day,
       p_tokens: tokens,
     });
+    // The answer is already paid for, so it still goes back; the failure is logged (codes only).
+    if (error) console.log('ask_usage_error', JSON.stringify({ code: error.code ?? 'unknown' }));
     const row = Array.isArray(data) ? data[0] : data;
     return { tokens: row?.tokens_used ?? tokens, requests: row?.requests ?? 1 };
   },
@@ -75,7 +80,14 @@ Deno.serve(async (req: Request) => {
   } catch {
     // handleAsk answers bad_request.
   }
-  const result = await handleAsk({ authorization: req.headers.get('authorization'), body }, deps);
+  let result: Awaited<ReturnType<typeof handleAsk>>;
+  try {
+    result = await handleAsk({ authorization: req.headers.get('authorization'), body }, deps);
+  } catch (e) {
+    // Status only, never the athlete's text.
+    console.log('ask', JSON.stringify({ status: 'provider_down', error: e instanceof Error ? e.message : 'unknown' }));
+    result = { httpStatus: 500, body: { status: 'provider_down' } };
+  }
   return new Response(JSON.stringify(result.body), {
     status: result.httpStatus,
     headers: { ...cors, 'content-type': 'application/json' },

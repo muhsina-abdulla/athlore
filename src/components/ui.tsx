@@ -388,9 +388,11 @@ type StackScreenProps = {
   footer?: ReactNode;
   headerRight?: ReactNode;
   closeIcon?: boolean;
+  // Keep the newest content in view (a chat).
+  stickToBottom?: boolean;
 };
 
-export function StackScreen({ title, children, footer, headerRight, closeIcon }: StackScreenProps) {
+export function StackScreen({ title, children, footer, headerRight, closeIcon, stickToBottom }: StackScreenProps) {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       {/* Android resizes the window for the keyboard itself; iOS needs the padding. */}
@@ -412,7 +414,9 @@ export function StackScreen({ title, children, footer, headerRight, closeIcon }:
         </Txt>
         {headerRight}
       </View>
-      <KeyboardScrollView contentContainerStyle={styles.stackContent}>{children}</KeyboardScrollView>
+      <KeyboardScrollView contentContainerStyle={styles.stackContent} stickToBottom={stickToBottom}>
+        {children}
+      </KeyboardScrollView>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>

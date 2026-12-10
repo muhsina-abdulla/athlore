@@ -39,11 +39,13 @@ export function useKeyboardScroll(): KeyboardScroll | null {
 type KeyboardScrollViewProps = {
   children: ReactNode;
   contentContainerStyle?: StyleProp<ViewStyle>;
+  // Chat-style: scroll to the end whenever the content grows (a new message arrived).
+  stickToBottom?: boolean;
 };
 
 // A ScrollView that keeps the field being typed in above the keyboard. Tall text
 // boxes grow as you type, so it re-checks on every size change, not just on focus.
-export function KeyboardScrollView({ children, contentContainerStyle }: KeyboardScrollViewProps) {
+export function KeyboardScrollView({ children, contentContainerStyle, stickToBottom }: KeyboardScrollViewProps) {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollY = useRef(0);
   const focused = useRef<TextInputInstance | null>(null);
@@ -100,6 +102,7 @@ export function KeyboardScrollView({ children, contentContainerStyle }: Keyboard
         ref={scrollRef}
         onScroll={onScroll}
         scrollEventThrottle={16}
+        onContentSizeChange={stickToBottom ? () => scrollRef.current?.scrollToEnd({ animated: true }) : undefined}
         keyboardShouldPersistTaps="handled"
         // Room to scroll the last field clear of the keyboard, whether or not the
         // window itself resizes for it.

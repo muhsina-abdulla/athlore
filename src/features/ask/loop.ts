@@ -27,6 +27,10 @@ const MAX_ROUNDS = 3;
 const MAX_CALLS_PER_ROUND = 3;
 const CONTEXT_TURNS = 4;
 const CONTEXT_CHARS = 600;
+// All tool results of one question together (~3k tokens). Every call re-sends them, and the
+// free tier allows 8,000 tokens a minute, so 9 full results (~13k tokens) could never go through.
+const MAX_TOOL_CHARS = 11_000;
+const BUDGET_SPENT = '{"error":"Lookup budget for this question is used up. Answer with what you have."}';
 
 export async function runAsk(opts: {
   question: string;
@@ -48,6 +52,7 @@ export async function runAsk(opts: {
   const resolve = (id: string) => refs.resolve(id);
   let last: AskResponse | null = null;
   let draft: string | null = null;
+  let toolChars = 0;
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const res = await opts.call({ messages, tools: TOOLS });
@@ -64,11 +69,10 @@ export async function runAsk(opts: {
     }
     messages.push({ role: 'assistant', content: msg?.content ?? null, tool_calls: calls });
     for (const c of calls.slice(0, MAX_CALLS_PER_ROUND)) {
-      messages.push({
-        role: 'tool',
-        tool_call_id: c.id,
-        content: runTool(c.function.name, c.function.arguments, ctx),
-      });
+      const result = runTool(c.function.name, c.function.arguments, ctx);
+      const fits = toolChars + result.length <= MAX_TOOL_CHARS;
+      if (fits) toolChars += result.length;
+      messages.push({ role: 'tool', tool_call_id: c.id, content: fits ? result : BUDGET_SPENT });
     }
     // A call the model made beyond the cap still needs a reply.
     for (const c of calls.slice(MAX_CALLS_PER_ROUND)) {
