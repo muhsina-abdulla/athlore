@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useMemo } from 'react';
 
 import { db } from '@/db/client';
 import { coaches, sessions } from '@/db/schema';
@@ -21,21 +22,23 @@ export function useCoaches(): CoachOption[] {
       .where(and(isNull(sessions.deletedAt), isNotNull(sessions.coachName))),
   );
 
-  const found = new Map<string, CoachOption>();
-  for (const row of used) {
-    for (const name of splitCoachNames(row.coachName ?? '')) {
-      const key = name.toLowerCase();
-      const entry = found.get(key);
-      if (entry) entry.sessions += 1;
-      else found.set(key, { name, sessions: 1 });
+  return useMemo(() => {
+    const found = new Map<string, CoachOption>();
+    for (const row of used) {
+      for (const name of splitCoachNames(row.coachName ?? '')) {
+        const key = name.toLowerCase();
+        const entry = found.get(key);
+        if (entry) entry.sessions += 1;
+        else found.set(key, { name, sessions: 1 });
+      }
     }
-  }
-  for (const row of saved) {
-    const key = row.name.toLowerCase();
-    if (row.deletedAt) found.delete(key);
-    else if (!found.has(key)) found.set(key, { name: row.name, sessions: 0 });
-  }
-  return [...found.values()].sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name));
+    for (const row of saved) {
+      const key = row.name.toLowerCase();
+      if (row.deletedAt) found.delete(key);
+      else if (!found.has(key)) found.set(key, { name: row.name, sessions: 0 });
+    }
+    return [...found.values()].sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name));
+  }, [saved, used]);
 }
 
 async function findCoach(name: string) {
