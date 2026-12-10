@@ -356,3 +356,20 @@ export const planItems = sqliteTable(
   },
   (t) => [index('plan_items_block_idx').on(t.blockId)],
 );
+
+// ---------- Ask ----------
+// The chat history on this phone. Local only, never synced: it is a convenience, and the
+// answers can be asked again from the records.
+export const askMessages = sqliteTable(
+  'ask_messages',
+  {
+    id: text('id').primaryKey(),
+    role: text('role', { enum: ['user', 'assistant'] }).notNull(),
+    // The question as typed (user), or a short plain-text version of the answer (assistant).
+    text: text('text').notNull(),
+    // JSON array of labelled answer blocks (assistant only), see features/ask/answer.ts.
+    blocks: text('blocks'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('ask_messages_created_idx').on(t.createdAt)],
+);

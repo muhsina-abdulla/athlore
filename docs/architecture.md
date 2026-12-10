@@ -215,13 +215,17 @@ The code is in `src/sync/`. The engine (`engine.ts`) is plain logic that talks t
 
 ## AI layer (Phase 5)
 
-- **Where it runs:** a Supabase Edge Function.
-- **What it does:**
-  - Retrieves the relevant records (SQL filters, plus `pgvector` embeddings of text fields if needed).
-  - Calls the model.
-  - Returns structured output where every item is tagged `recorded` (with source session IDs), `analysis` or `suggestion`.
-- **In the app:** the UI renders the three kinds distinctly.
-- **When it's unavailable:** the Insights tab says so, and nothing else in the app is affected.
+Built in step 3 of docs/ai-and-planning.md. The journal never depends on it.
+
+- **Provider:** Groq, through its OpenAI-compatible API (`https://api.groq.com/openai/v1/chat/completions`). Model `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` as the fallback when the main model's daily limit is hit (the app then says "lighter model"). Groq's Services Agreement (section 4.2) forbids training on inputs and outputs, and Zero Data Retention is turned on by the owner. Both models support tool calling and JSON mode, but structured output cannot be combined with tools or streaming, so the answer is two phases: a tool loop, then a separate JSON-mode call.
+- **Free limits designed for:** 30 requests/min, 1,000/day, 8,000 tokens/min, 200,000 tokens/day. Tool results are capped near 1.5k tokens.
+- **Edge Function** `supabase/functions/ask/` (Deno). `core.ts` is the pure logic (sign-in check, daily budget, scope pre-check, provider call, error mapping) with everything injected, so it is tested in Node. `index.ts` wires Supabase and `Deno.serve`. The Groq key is the secret `GROQ_API_KEY`, never on the phone. It logs only status codes, token counts and timings, never text.
+- **Statuses:** `ok`, `not_signed_in`, `daily_limit` (with `resetAt`, midnight UTC), `busy` (`retryAfterSeconds`; a wait of 12 s or less is retried once on the server), `provider_down`, `blocked_off_topic` (reason `off_topic` or `too_long`), `bad_request`, `not_configured`. The client adds `offline`.
+- **Usage:** table `ai_usage (user_id, day, tokens_used, requests)`, readable by its owner only (RLS), written by the function with the service role through `ai_add_usage`. Budget per user per day is 200,000 tokens (`AI_DAILY_TOKEN_BUDGET` secret overrides).
+- **Tools run on the phone** (`src/features/ask/tools.ts`) against SQLite, so unsynced sessions and local goals count: `search_sessions`, `get_sessions`, `get_stats`, `get_exercise_history`, `get_goals`, `get_limitations`, `list_exercises`. Sessions are shown to the model as short refs (`s1`, `s2`), mapped back to ids by the app, so an invented id is dropped.
+- **Answer format:** JSON blocks `{label, text, sessionIds}` with label `recorded`, `analysis` or `suggestion` (plus `note` for a decline that claims nothing). Validated in `src/features/ask/answer.ts`; a recorded block with no valid citation is flagged "No session cited"; an unparseable reply falls back to its plain text labelled suggestion.
+- **Chat:** `src/app/ask-chat.tsx`. History is the local table `ask_messages` (not synced). The status line comes from `src/features/ask/status.ts`.
+- **Not built yet:** proposal/action cards (create goal or plan), the planner, the weekly review (steps 4 to 6).
 
 ## Legacy migration
 

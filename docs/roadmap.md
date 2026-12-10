@@ -58,7 +58,7 @@ Start exploring what the accumulated training data reveals.
 Use the training history to answer questions and surface useful insights.
 
 - [ ] Historical training data retrieval
-- [ ] Ask questions about training history
+- [x] Ask questions about training history (built, awaiting deploy)
 - [ ] Retrieve previously learned techniques and skills
 - [ ] Retrieve relevant coach feedback
 - [ ] Identify recurring areas for improvement
