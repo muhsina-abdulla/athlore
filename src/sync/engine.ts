@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import type { Db } from '@/db/client';
 import {
@@ -11,6 +11,10 @@ import {
   categories,
   exercises,
   exerciseSets,
+  goals,
+  MILESTONE_KINDS,
+  milestoneSessions,
+  milestones,
   outbox,
   SET_KINDS,
   sessionExercises,
@@ -22,6 +26,7 @@ import {
 } from '@/db/schema';
 import {
   bool,
+  buildGoalPayload,
   buildSessionPayload,
   date,
   exerciseToRemote,
@@ -48,6 +53,9 @@ import {
 // PULL. Rows changed on the server since the last pull are copied down, so a fresh
 // phone gets everything back. A row with an unsent local change is left alone: the
 // phone's own edit wins until it has been pushed.
+//
+// Goals travel as one unit: the goal with all its milestones and their links to sessions.
+// They are sent after sessions, because a link points at a session.
 
 export type SyncSummary = {
   pushed: number;
@@ -61,7 +69,7 @@ export type SyncSummary = {
   error: string | null;
 };
 
-const ENTITY_ORDER = { category: 0, session_type: 1, exercise: 2, session: 3 } as const;
+const ENTITY_ORDER = { category: 0, session_type: 1, exercise: 2, session: 3, goal: 4 } as const;
 type Entity = keyof typeof ENTITY_ORDER;
 
 // Shared defaults belong to the server. The app never pushes them.
@@ -70,7 +78,7 @@ const SERVER_OWNED_IDS: Record<'category' | 'session_type', Set<string>> = {
   session_type: new Set<string>([...DEFAULT_SESSION_TYPES.map((t) => t.id), ...RETIRED_SESSION_TYPE_IDS]),
 };
 
-const PULL_ORDER: PullTable[] = ['categories', 'user_session_types', 'exercises', 'sessions'];
+const PULL_ORDER: PullTable[] = ['categories', 'user_session_types', 'exercises', 'sessions', 'goals'];
 const PAGE_SIZE = 1000;
 // The first page of each pull starts a little before the saved position, in case a
 // row committed on the server after a later one. Re-applying a row is harmless.
@@ -92,9 +100,23 @@ export async function runSync(db: Db, remote: RemoteApi): Promise<SyncSummary> {
   // If the app was killed in the middle of a push, those entries were left in flight.
   db.update(outbox).set({ status: 'pending' }).where(eq(outbox.status, 'in_flight')).run();
 
+  backfillGoals(db);
   await pushAll(db, remote, summary);
   if (summary.stopped === null) await pullAll(db, remote, summary);
   return summary;
+}
+
+// Goals made before goals could sync were never queued. Queue every one of them, once, so
+// they reach the server before the pull could replace them with the server's version.
+function backfillGoals(db: Db): void {
+  if (readMeta(db, 'backfill:goals') !== null) return;
+  for (const g of db.select({ id: goals.id }).from(goals).all()) {
+    db.insert(outbox)
+      .values({ entity: 'goal', entityId: g.id, status: 'pending', attempts: 0, createdAt: new Date() })
+      .onConflictDoNothing()
+      .run();
+  }
+  writeMeta(db, 'backfill:goals', new Date().toISOString());
 }
 
 // ---------------------------------------------------------------------------
@@ -188,6 +210,14 @@ async function pushEntry(db: Db, remote: RemoteApi, entry: OutboxRow): Promise<v
     await remote.upsertLookup('exercises', exerciseToRemote(row));
     const now = db.select({ u: exercises.updatedAt }).from(exercises).where(eq(exercises.id, id)).get();
     return settle(db, entry, !now || now.u.getTime() === row.updatedAt.getTime());
+  }
+
+  if (entry.entity === 'goal') {
+    const builtGoal = buildGoalPayload(db, id);
+    if (!builtGoal) return drop(db, entry);
+    await remote.pushGoal(builtGoal.payload);
+    const now = db.select({ u: goals.updatedAt }).from(goals).where(eq(goals.id, id)).get();
+    return settle(db, entry, !now || now.u.getTime() === builtGoal.updatedAt);
   }
 
   const built = buildSessionPayload(db, id);
@@ -308,6 +338,7 @@ async function applyRows(
   rows: RemoteRow[],
 ): Promise<ApplyResult> {
   if (table === 'sessions') return applySessions(db, remote, rows);
+  if (table === 'goals') return applyGoals(db, remote, rows);
   return applyLookups(db, table, rows);
 }
 
@@ -511,6 +542,123 @@ function replaceSession(
           updatedAt: date(s, 'updated_at') ?? now,
         })
         .run();
+    }
+    applied = true;
+  });
+  return applied;
+}
+
+// ---------------------------------------------------------------------------
+// Goals
+// ---------------------------------------------------------------------------
+
+async function applyGoals(db: Db, remote: RemoteApi, rows: RemoteRow[]): Promise<ApplyResult> {
+  const pending = pendingIds(db, 'goal');
+  const result: ApplyResult = { applied: 0, failed: 0 };
+
+  const incoming = rows.filter((row) => {
+    const id = str(row, 'id');
+    return id !== null && !pending.has(id);
+  });
+  result.failed += rows.filter((row) => str(row, 'id') === null).length;
+
+  for (let i = 0; i < incoming.length; i += CHILD_BATCH) {
+    const batch = incoming.slice(i, i + CHILD_BATCH);
+    const ids = batch.map((row) => str(row, 'id') as string);
+    const children = await remote.pullGoalChildren(ids);
+
+    for (const row of batch) {
+      const id = str(row, 'id') as string;
+      try {
+        // false means the phone has an unsent edit by now, so the server copy is skipped.
+        if (replaceGoal(db, id, row, children)) result.applied += 1;
+      } catch {
+        result.failed += 1;
+      }
+    }
+  }
+  return result;
+}
+
+// Replaces one goal, its milestones and their links with the server's version, all or
+// nothing. Returns false, changing nothing, if the goal has an unsent local edit; that
+// check is inside the transaction for the same reason as in replaceSession.
+function replaceGoal(
+  db: Db,
+  id: string,
+  row: RemoteRow,
+  children: { milestones: RemoteRow[]; links: RemoteRow[] },
+): boolean {
+  const now = new Date();
+  const title = str(row, 'title');
+  if (!title) throw new Error('goal without a title');
+  const values = {
+    id,
+    title,
+    position: num(row, 'position') ?? 0,
+    archivedAt: date(row, 'archived_at'),
+    createdAt: date(row, 'created_at') ?? now,
+    updatedAt: date(row, 'updated_at') ?? now,
+    deletedAt: date(row, 'deleted_at'),
+  };
+
+  const mine = children.milestones.filter((m) => str(m, 'goal_id') === id);
+  const mineIds = new Set(mine.map((m) => str(m, 'id')));
+  const myLinks = children.links.filter((l) => mineIds.has(str(l, 'milestone_id')));
+
+  let applied = false;
+  db.transaction((tx) => {
+    const unsent = tx
+      .select({ id: outbox.id })
+      .from(outbox)
+      .where(and(eq(outbox.entity, 'goal'), eq(outbox.entityId, id)))
+      .get();
+    if (unsent) return;
+
+    tx.insert(goals).values(values).onConflictDoUpdate({ target: goals.id, set: values }).run();
+
+    const existing = tx
+      .select({ id: milestones.id })
+      .from(milestones)
+      .where(eq(milestones.goalId, id))
+      .all()
+      .map((r) => r.id);
+    if (existing.length > 0) {
+      tx.delete(milestoneSessions).where(inArray(milestoneSessions.milestoneId, existing)).run();
+    }
+    tx.delete(milestones).where(eq(milestones.goalId, id)).run();
+
+    for (const m of mine) {
+      const milestoneId = str(m, 'id');
+      const milestoneTitle = str(m, 'title');
+      const kind = MILESTONE_KINDS.find((k) => k === str(m, 'kind'));
+      if (!milestoneId || !milestoneTitle || !kind) throw new Error('milestone without an id, title or kind');
+      const by = str(m, 'completed_by');
+      tx.insert(milestones)
+        .values({
+          id: milestoneId,
+          goalId: id,
+          position: num(m, 'position') ?? 0,
+          title: milestoneTitle,
+          kind,
+          criteria: str(m, 'criteria'),
+          completedAt: date(m, 'completed_at'),
+          completedBy: by === 'auto' || by === 'manual' ? by : null,
+          createdAt: date(m, 'created_at') ?? now,
+          updatedAt: date(m, 'updated_at') ?? now,
+          deletedAt: date(m, 'deleted_at'),
+        })
+        .run();
+    }
+
+    for (const l of myLinks) {
+      const milestoneId = str(l, 'milestone_id');
+      const sessionId = str(l, 'session_id');
+      if (!milestoneId || !sessionId) continue;
+      // A link to a session that isn't on this phone (yet) is skipped rather than failing
+      // the whole goal.
+      const known = tx.select({ id: sessions.id }).from(sessions).where(eq(sessions.id, sessionId)).get();
+      if (known) tx.insert(milestoneSessions).values({ milestoneId, sessionId }).run();
     }
     applied = true;
   });

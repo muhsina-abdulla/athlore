@@ -1,12 +1,11 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
-import { db, type Db } from '@/db/client';
+import { db } from '@/db/client';
 import {
   categories,
   drafts,
   exerciseSets,
   exercises,
-  outbox,
   sessionExercises,
   sessionTypeAssignments,
   sessions,
@@ -22,10 +21,8 @@ import {
   type SetEntry,
 } from '@/features/sessions/formState';
 import { newId } from '@/lib/id';
-import { requestSync } from '@/sync/signal';
+import { enqueue } from '@/sync/enqueue';
 import { todayKey } from '@/lib/dates';
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 // The Expo SQLite driver runs transactions synchronously: it commits as soon as
 // the callback returns. So every transaction callback below is sync and ends each
@@ -80,26 +77,6 @@ function isEmptySet(kind: SetKind, set: SetEntry): boolean {
     c.durationSeconds === null &&
     c.distanceMeters === null
   );
-}
-
-// ---------- Outbox ----------
-
-// Queue an entity for the server. Saving the same entity again replaces its
-// queue entry, so there is at most one per entity and retries stay idempotent.
-function enqueue(
-  tx: Tx | Db,
-  entity: 'category' | 'session_type' | 'exercise' | 'session',
-  entityId: string,
-) {
-  tx.insert(outbox)
-    .values({ entity, entityId, status: 'pending', attempts: 0, createdAt: new Date() })
-    .onConflictDoUpdate({
-      target: [outbox.entity, outbox.entityId],
-      set: { status: 'pending', attempts: 0, lastError: null },
-    })
-    .run();
-  // The worker waits a moment, so by the time it runs the transaction has committed.
-  requestSync();
 }
 
 // ---------- Drafts ----------

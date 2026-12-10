@@ -3,12 +3,15 @@ import { asc, eq } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import {
   exerciseSets,
+  goals,
+  milestoneSessions,
+  milestones,
   sessionExercises,
   sessions,
   sessionTypeAssignments,
   type SetKind,
 } from '@/db/schema';
-import type { RemoteRow, SessionPayload } from '@/sync/remote';
+import type { GoalPayload, RemoteRow, SessionPayload } from '@/sync/remote';
 
 // ---------- reading values from server rows ----------
 // Server rows arrive as plain JSON, so each value is checked rather than trusted.
@@ -143,6 +146,58 @@ export function buildSessionPayload(
         distance_m: x.distanceMeters,
         created_at: iso(x.createdAt),
       })),
+    },
+  };
+}
+
+// Reads a goal, all its milestones (including deleted ones) and their session links from
+// the phone's database, in the shape the server's push_goal function takes. `updatedAt`
+// is when the goal was last changed (any change to a milestone or link moves it too), so
+// the engine can tell if the user edited it while the push was running.
+export function buildGoalPayload(
+  db: Db,
+  goalId: string,
+): { payload: GoalPayload; updatedAt: number } | null {
+  const g = db.select().from(goals).where(eq(goals.id, goalId)).get();
+  if (!g) return null;
+
+  const rows = db
+    .select()
+    .from(milestones)
+    .where(eq(milestones.goalId, goalId))
+    .orderBy(asc(milestones.position))
+    .all();
+
+  const links = db
+    .select({ milestoneId: milestoneSessions.milestoneId, sessionId: milestoneSessions.sessionId })
+    .from(milestoneSessions)
+    .innerJoin(milestones, eq(milestones.id, milestoneSessions.milestoneId))
+    .where(eq(milestones.goalId, goalId))
+    .all();
+
+  return {
+    updatedAt: g.updatedAt.getTime(),
+    payload: {
+      goal: {
+        id: g.id,
+        title: g.title,
+        position: g.position,
+        archived_at: iso(g.archivedAt),
+        created_at: iso(g.createdAt),
+        deleted_at: iso(g.deletedAt),
+      },
+      milestones: rows.map((m) => ({
+        id: m.id,
+        position: m.position,
+        title: m.title,
+        kind: m.kind,
+        criteria: m.criteria,
+        completed_at: iso(m.completedAt),
+        completed_by: m.completedBy,
+        created_at: iso(m.createdAt),
+        deleted_at: iso(m.deletedAt),
+      })),
+      links: links.map((l) => ({ milestone_id: l.milestoneId, session_id: l.sessionId })),
     },
   };
 }

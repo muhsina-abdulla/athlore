@@ -109,7 +109,9 @@ Every synced table has `id uuid` (generated on the client), `user_id` (server on
 | `time` | `duration_seconds` | 60s |
 | `distance` | `distance_m` | 25 m |
 
-### Goals (Phase 3, sketched so the schema has room)
+### Goals
+
+Synced to Supabase (`supabase/migrations/20261203000000_goals.sql`, run in the SQL editor before using a build that has goal sync).
 
 **Tables**
 - `goals` (`title`, `position`, `archived_at`)
@@ -121,6 +123,8 @@ Every synced table has `id uuid` (generated on the client), `user_id` (server on
 - `milestone_sessions` (`milestone_id`, `session_id`)
 
 **Rule:** measurable milestones are evaluated locally whenever sessions change.
+
+**Sync:** a goal travels as one unit. Any change to the goal, one of its milestones or a link marks the goal changed (`touchGoal` in `src/features/goals/repo.ts`) and queues the outbox entity `goal`. It is pushed with one all-or-nothing call to `push_goal`: the goal and milestones are upserted by id (deleted milestones are sent too), and the links of those milestones are replaced as a whole. Goals are sent after sessions because a link points at a session. On pull, a goal is replaced together with its milestones and links in one transaction, skipping the replacement if the goal has an unsent local edit; a link to a session that isn't on the phone is skipped. Goals that existed before goal sync are queued once (`backfill:goals` in `sync_meta`).
 
 ### Local-only tables (SQLite)
 
@@ -180,7 +184,7 @@ The code is in `src/sync/`. The engine (`engine.ts`) is plain logic that talks t
 
 - **When it runs:** a moment after anything is saved (`requestSync` in `signal.ts`, called whenever something is queued), when the app opens or returns to the foreground, right after signing in, every 5 minutes while open, and on "Retry all". One run at a time; a request during a run triggers one more run afterwards.
 - **Push:**
-  - Entries go in order: categories, session types, exercises, then sessions, so a session never arrives before what it points at.
+  - Entries go in order: categories, session types, exercises, sessions, then goals, so nothing arrives before what it points at.
   - A session is saved with one call to the `push_session` database function (`supabase/migrations/20261108000000_push_session.sql`): the session and all its types, exercises and sets in a single all-or-nothing step. Children are replaced as a whole, so a retry never duplicates.
   - An entry is removed only after the server confirms, and only if the item was not edited again while the push was running (its `updated_at` is compared). Otherwise it stays queued and the newer version goes next time.
   - When the server confirms a session, its `submitted_at` is stored locally. That is the moment it counts as submitted.

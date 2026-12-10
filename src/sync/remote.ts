@@ -3,8 +3,8 @@
 
 export type RemoteRow = Record<string, unknown>;
 
-export type PullTable = 'categories' | 'user_session_types' | 'exercises' | 'sessions';
-export type LookupTable = Exclude<PullTable, 'sessions'>;
+export type PullTable = 'categories' | 'user_session_types' | 'exercises' | 'sessions' | 'goals';
+export type LookupTable = Exclude<PullTable, 'sessions' | 'goals'>;
 
 // A whole session in the shape the server's push_session function takes.
 export type SessionPayload = {
@@ -12,6 +12,14 @@ export type SessionPayload = {
   session_type_ids: string[];
   exercises: RemoteRow[];
   sets: RemoteRow[];
+};
+
+// A whole goal in the shape the server's push_goal function takes: the goal, all its
+// milestones (deleted ones too, so a deletion reaches the server) and their links to sessions.
+export type GoalPayload = {
+  goal: RemoteRow;
+  milestones: RemoteRow[];
+  links: RemoteRow[];
 };
 
 // Why a call failed, so the engine can react properly:
@@ -37,6 +45,9 @@ export interface RemoteApi {
   // first accepted it (submittedAt), which the phone stores.
   pushSession(payload: SessionPayload): Promise<{ submittedAt: string | null }>;
 
+  // Saves a whole goal in one all-or-nothing step.
+  pushGoal(payload: GoalPayload): Promise<void>;
+
   // Rows changed at or after `since` (ISO time), oldest change first. Null means
   // everything.
   pullRows(table: PullTable, since: string | null, limit: number): Promise<RemoteRow[]>;
@@ -47,4 +58,7 @@ export interface RemoteApi {
     exercises: RemoteRow[];
     sets: RemoteRow[];
   }>;
+
+  // The milestones of these goals, and the sessions those milestones are linked to.
+  pullGoalChildren(goalIds: string[]): Promise<{ milestones: RemoteRow[]; links: RemoteRow[] }>;
 }

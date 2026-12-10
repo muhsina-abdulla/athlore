@@ -157,8 +157,8 @@ export const exerciseSets = sqliteTable(
 );
 
 // ---------- Goals and milestones ----------
-// Not synced yet: they live on this phone until their Supabase tables and outbox
-// entries are built (see docs/roadmap.md).
+// Synced as one unit per goal (the goal, its milestones and their links) through the
+// outbox entity 'goal' and the server's push_goal function (see docs/architecture.md).
 
 export const goals = sqliteTable('goals', {
   id: text('id').primaryKey(),
@@ -223,7 +223,7 @@ export const outbox = sqliteTable(
   'outbox',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
-    entity: text('entity', { enum: ['category', 'session_type', 'exercise', 'session'] }).notNull(),
+    entity: text('entity', { enum: ['category', 'session_type', 'exercise', 'session', 'goal'] }).notNull(),
     entityId: text('entity_id').notNull(),
     status: text('status', { enum: ['pending', 'in_flight', 'failed'] })
       .notNull()

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   RemoteError,
+  type GoalPayload,
   type LookupTable,
   type PullTable,
   type RemoteApi,
@@ -80,6 +81,11 @@ export function createSupabaseRemote(client: SupabaseClient): RemoteApi {
       return { submittedAt };
     },
 
+    async pushGoal(payload: GoalPayload) {
+      const { error } = await client.rpc('push_goal', { p: payload });
+      if (error) throw toRemoteError(error);
+    },
+
     async pullRows(table: PullTable, since: string | null, limit: number) {
       let query = client.from(table).select('*');
       if (since) query = query.gte('updated_at', since);
@@ -126,6 +132,33 @@ export function createSupabaseRemote(client: SupabaseClient): RemoteApi {
         );
       }
       return { assignments, exercises, sets };
+    },
+
+    async pullGoalChildren(goalIds: string[]) {
+      const milestones = await fetchAll((from, to) =>
+        client
+          .from('milestones')
+          .select('*')
+          .in('goal_id', goalIds)
+          .order('id')
+          .range(from, to),
+      );
+      const links: RemoteRow[] = [];
+      const milestoneIds = milestones.map((m) => m.id).filter((id): id is string => typeof id === 'string');
+      for (const ids of chunk(milestoneIds, 100)) {
+        links.push(
+          ...(await fetchAll((from, to) =>
+            client
+              .from('milestone_sessions')
+              .select('*')
+              .in('milestone_id', ids)
+              .order('milestone_id')
+              .order('session_id')
+              .range(from, to),
+          )),
+        );
+      }
+      return { milestones, links };
     },
   };
 }
