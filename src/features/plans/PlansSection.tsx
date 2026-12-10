@@ -27,7 +27,10 @@ export function PlansSection() {
 
   return (
     <View style={styles.section}>
-      <SectionTitle title="Plans" action={{ label: 'New plan', onPress: () => setCreating(true) }} />
+      <SectionTitle
+        title="Plans"
+        action={plans.length > 0 ? { label: 'New plan', onPress: () => setCreating(true) } : undefined}
+      />
       {plans.length === 0 ? (
         <View style={styles.empty}>
           <Txt variant="bodySm" color="textSecondary">

@@ -118,7 +118,7 @@ function ExerciseCard({ exercise, onChange, onRemove }: ExerciseCardProps) {
   const removeSet = (id: string) => onChange({ sets: exercise.sets.filter((s) => s.id !== id) });
 
   const amountHeader =
-    meta.amountLabel === null ? null : `${meta.amountPrefix ?? ''}${meta.amountLabel}`;
+    meta.amountLabel === null ? null : `${meta.amountPrefix ?? ''}${exercise.unit && (exercise.kind === 'reps_weight' || exercise.kind === 'added_load') ? exercise.unit : meta.amountLabel}`;
 
   const rows = labelSets(exercise.sets);
 

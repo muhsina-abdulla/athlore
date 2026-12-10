@@ -98,6 +98,9 @@ export const sessionTypeAssignments = sqliteTable(
   (t) => [primaryKey({ columns: [t.sessionId, t.sessionTypeId] })],
 );
 
+export const WEIGHT_UNITS = ['kg', 'lb'] as const;
+export type WeightUnit = (typeof WEIGHT_UNITS)[number];
+
 export const SET_KINDS = ['reps_weight', 'added_load', 'bodyweight', 'time', 'distance'] as const;
 export type SetKind = (typeof SET_KINDS)[number];
 
@@ -147,7 +150,7 @@ export const exerciseSets = sqliteTable(
     isTop: integer('is_top', { mode: 'boolean' }).notNull().default(false),
     reps: integer('reps'),
     weight: real('weight'),
-    weightUnit: text('weight_unit', { enum: ['kg', 'lb'] }),
+    weightUnit: text('weight_unit', { enum: WEIGHT_UNITS }),
     addedLoad: real('added_load'),
     durationSeconds: integer('duration_seconds'),
     distanceMeters: real('distance_m'),

@@ -58,7 +58,7 @@ export function ExerciseTable({ exercise }: { exercise: ExerciseEntry }) {
               ) : null}
               {amountTitle ? (
                 <Txt variant="bodySm" style={styles.amount}>
-                  {formatAmount(exercise.kind, set.amount) || '–'}
+                  {formatAmount(exercise.kind, set.amount, exercise.unit) || '–'}
                 </Txt>
               ) : (
                 <View style={styles.amount} />

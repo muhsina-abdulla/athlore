@@ -201,6 +201,7 @@ function toExerciseEntries(
       exerciseId: row.exerciseId,
       name: row.name,
       kind: own[0]?.kind ?? row.defaultKind,
+      ...(own.some((s) => s.weightUnit === 'lb') ? { unit: 'lb' as const } : {}),
       notes: row.notes ?? '',
       sets: groupSets(entries),
     };
