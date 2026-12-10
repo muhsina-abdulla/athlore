@@ -216,6 +216,7 @@ export default function PlanScreen() {
         visible={pickingFor !== null}
         onClose={() => setPickingFor(null)}
         onPick={pickExercise}
+        sparing
       />
     </StackScreen>
   );

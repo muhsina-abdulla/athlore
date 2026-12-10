@@ -7,6 +7,10 @@ import { useAuth } from '@/auth/store';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Avatar, Button, Icon, StackScreen, Txt } from '@/components/ui';
 import { useSyncCounts } from '@/features/sessions/queries';
+import { formatTime } from '@/lib/dates';
+import { isSyncConfigured } from '@/lib/supabase';
+import { useSyncStatus } from '@/sync/status';
+import { syncNow } from '@/sync/worker';
 import {
   chooseProfilePhoto,
   LOCAL_OWNER,
@@ -21,7 +25,9 @@ export default function ProfileScreen() {
   const user = useAuth((s) => s.user);
   const signOut = useAuth((s) => s.signOut);
   const authError = useAuth((s) => s.error);
-  const { waiting, failed } = useSyncCounts();
+  const { waiting, failed, failedOther } = useSyncCounts();
+  const syncState = useSyncStatus((s) => s.state);
+  const lastSyncedAt = useSyncStatus((s) => s.lastSyncedAt);
   const avatarUri = useAvatarUri();
   const ownPhoto = useProfilePhoto((s) => s.uri);
 
@@ -32,6 +38,15 @@ export default function ProfileScreen() {
   const signedIn = status === 'signedIn';
   const unsent = waiting + failed;
   const hasOwnPhoto = ownPhoto !== null;
+
+  const changes = waiting + failed + failedOther;
+  const syncing = syncState === 'syncing';
+  let syncText: string;
+  if (!isSyncConfigured) syncText = 'This phone only';
+  else if (!signedIn) syncText = changes > 0 ? `${changes} waiting on this phone` : 'Signed out';
+  else if (syncing) syncText = 'Syncing';
+  else if (changes > 0) syncText = `${changes} ${changes === 1 ? 'change' : 'changes'} waiting to sync`;
+  else syncText = lastSyncedAt ? `Synced ${formatTime(new Date(lastSyncedAt))}` : 'All synced';
 
   const pickPhoto = async () => {
     setPhotoError(null);
@@ -114,6 +129,16 @@ export default function ProfileScreen() {
           ) : null}
         </View>
 
+        <View style={styles.syncRow}>
+          <Icon name="sync" />
+          <Txt variant="bodySm" color="textSecondary" style={styles.syncText}>
+            {syncText}
+          </Txt>
+          {isSyncConfigured && signedIn && !syncing ? (
+            <Button title="Sync now" variant="quiet" onPress={() => void syncNow()} />
+          ) : null}
+        </View>
+
         {authError ? (
           <Txt variant="caption" color="danger">
             {authError}
@@ -155,6 +180,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.divider,
   },
+  syncRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  syncText: { flex: 1 },
   photoActions: { flexDirection: 'row', gap: space.xl },
   photoAction: { paddingVertical: space.sm },
   pressed: { opacity: 0.8 },

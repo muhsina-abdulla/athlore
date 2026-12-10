@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
@@ -42,6 +42,22 @@ export function GoalsSection() {
   const active = goals.filter((g) => !isCompleted(g.id));
   const completed = goals.filter((g) => isCompleted(g.id));
 
+  // A goal seen in progress that then completes (often by itself) would vanish into
+  // the collapsed list, so say so for the rest of this visit.
+  const seenActive = useRef(new Set<string>());
+  const [finishedTitle, setFinishedTitle] = useState<string | null>(null);
+  const activeKey = active.map((g) => g.id).join(',');
+  const completedKey = completed.map((g) => `${g.id}:${g.title}`).join(',');
+  useEffect(() => {
+    const justFinished = completed.find((g) => seenActive.current.has(g.id));
+    if (justFinished) {
+      setFinishedTitle(justFinished.title);
+      seenActive.current.delete(justFinished.id);
+    }
+    active.forEach((g) => seenActive.current.add(g.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeKey, completedKey]);
+
   // A completed goal opened from its list, else the chosen active one, else the first.
   const viewed = goals.find((g) => g.id === viewingId) ?? null;
   const goal = viewed ?? active.find((g) => g.id === selectedId) ?? active[0] ?? null;
@@ -75,6 +91,12 @@ export function GoalsSection() {
             ))}
             <Chip label="New goal" icon="add" onPress={() => setGoalSheet('new')} />
           </ScrollView>
+
+          {finishedTitle ? (
+            <Txt variant="caption" color="textSecondary">
+              {`${finishedTitle} is complete. It's in Completed goals.`}
+            </Txt>
+          ) : null}
 
           {goal ? (
             <>

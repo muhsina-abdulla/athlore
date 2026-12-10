@@ -78,7 +78,7 @@ export function LimitationSheet({ visible, onClose, limitation }: Props) {
         <View style={styles.group}>
           <Txt variant="label">Spare these muscle groups</Txt>
           <Txt variant="caption" color="textSecondary">
-            Plans leave out exercises for the groups you choose.
+            Plans list these groups last when you add exercises.
           </Txt>
           <View style={styles.chips}>
             {MUSCLE_GROUPS.map((g) => (

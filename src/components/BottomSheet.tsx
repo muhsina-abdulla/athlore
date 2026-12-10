@@ -46,9 +46,12 @@ export function BottomSheet({ visible, onClose, title, children, footer }: Botto
       hide.remove();
     };
   }, []);
+  // Unmounted as soon as it closes: an Android Modal keeps its window (and swallows
+  // touches) through the slide-out animation, so the next tap behind it was lost.
+  if (!visible) return null;
   return (
     <Modal
-      visible={visible}
+      visible
       onRequestClose={onClose}
       transparent
       animationType="slide"

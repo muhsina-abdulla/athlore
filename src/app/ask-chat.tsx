@@ -138,7 +138,7 @@ export default function AskChatScreen() {
       {chat.length === 0 ? (
         <View style={styles.list}>
           <Txt variant="bodySm" color="textSecondary">
-            Ask about your sessions, progress or recovery. Answers come from what you recorded, and are labelled.
+            Answers come from what you recorded.
           </Txt>
           <View style={styles.cites}>
             {SUGGESTED_QUESTIONS.map((q) => (

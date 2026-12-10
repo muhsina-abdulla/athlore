@@ -180,7 +180,7 @@ IDs are stable; add new ones at the end of an area. "Preconditions" are noted in
 | LOG-14 | Session type Other: add "Pads" | Added and selected; chip only while selected | SYNCS |
 | LOG-15 | Open the Techniques learned section | Main card folds into a one-line summary (category, duration, types, date); text box focused | local |
 | LOG-16 | Tap the summary line | Basics card reopens | local |
-| LOG-17 | In a detail section tap keyboard-bar Next repeatedly | Steps through sections in order; last shows Done; keyboard closes on Done | local |
+| LOG-17 | In a detail section tap keyboard-bar Next repeatedly | Steps through sections in order; last shows Done; Done only hides the keyboard (section stays open, scroll position kept) | local |
 | LOG-18 | Press Enter in Training focus (return key "next") | Techniques section opens | local |
 | LOG-19 | Write 2000+ characters with line breaks in Self-assessment | Scrolls with the text; focused line stays above the keyboard; saved verbatim | SYNCS |
 | LOG-20 | Rating and mood: tap the left half then right half of star 3 | Rating 5 then 6; caption "N out of 10"; tapping again can change it | local |
@@ -189,7 +189,7 @@ IDs are stable; add new ones at the end of an area. "Preconditions" are noted in
 | LOG-23 | Collapse a section with text | Preview shows the first non-empty line | local |
 | LOG-24 | Type something, wait 2 seconds | "Draft saved" with green dot appears in the header with a trash icon | local |
 | LOG-25 | Type, then close the app from recents, reopen | Home banner "1 draft saved"; Resume restores every field, including exercises | local |
-| LOG-26 | Type with airplane mode on, save session, restart the app | Session is in History with "Waiting to sync"; nothing lost | local until online, then SYNCS |
+| LOG-26 | Type with airplane mode on, save session, restart the app | Session is in History with "Waiting to sync"; nothing lost | local until online, then SYNCS (the badge only shows when sync is configured) |
 | LOG-27 | Tap trash in Log header | "Delete this draft?" confirm; Delete removes the draft and returns; Cancel keeps it | local |
 | LOG-28 | Delete draft, then wait | Draft does not reappear (autosave stopped) | local |
 | LOG-29 | Save session with "+ Add another session today" | Notice "Session saved. Ready for the next one."; form resets keeping the same date; first session is in History | SYNCS |
@@ -494,3 +494,17 @@ Not covered by automation, so only by the manual cases above: all screens and na
 - `docs/roadmap.md` Phase 2 items are still unticked even though most are built.
 - Several screens carry `TODO(design)` markers (Ask, Profile, Progress, Plan, Before class, Body, Ask chat) and were written without being seen on a device (plans especially).
 - Photo picking needs a new EAS build for the installed APK (works in Expo Go).
+
+## QA fixes (2026-12-11)
+
+| ID | Do this | Expect | Syncs? |
+|---|---|---|---|
+| QAF-01 | With the keyboard open in a sheet (New goal, New milestone, coach "Add ..."), tap the primary button once | It acts on the first tap | local |
+| QAF-02 | Run without a Supabase key | No "Waiting to sync" badges anywhere; Profile says "This phone only" | local |
+| QAF-03 | Complete a goal's last milestone | One line "<goal> is complete. It's in Completed goals." for the rest of the visit | local |
+| QAF-04 | Plan > Exercise line with an active knee limitation sparing Legs | Legs is listed last as "Legs · sparing for your knee"; still pickable | local |
+| QAF-05 | Body card and brief, limitation since today | "Since today", "Last trained today." | local |
+| QAF-06 | Before class for a category with no feedback, improve notes or techniques | Empty sections are hidden; if all empty, one line | local |
+| QAF-07 | Profile signed in | Sync row: synced time or N changes waiting, with Sync now | SYNCS |
+| QAF-08 | Session detail | Category, duration and types are one grey line, no chips | local |
+| QAF-09 | Close the exercise picker, tap the header check at once | Done editing on the first tap | local |

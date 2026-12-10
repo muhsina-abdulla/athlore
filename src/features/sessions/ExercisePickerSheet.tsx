@@ -5,6 +5,8 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { TextField } from '@/components/TextField';
 import { Button, Chip, Icon, Txt } from '@/components/ui';
 import { MUSCLE_GROUPS } from '@/db/defaultExercises';
+import { useLimitations } from '@/features/body/queries';
+import { orderBySparing } from '@/features/body/spare';
 import type { SetKind } from '@/db/schema';
 import { useExercises, useRecentExerciseIds } from '@/features/sessions/queries';
 import { createExercise } from '@/features/sessions/repo';
@@ -16,10 +18,13 @@ type ExercisePickerSheetProps = {
   visible: boolean;
   onClose: () => void;
   onPick: (exercise: PickedExercise) => void;
+  // Plans: groups spared by a current limitation go last, under a quiet label.
+  sparing?: boolean;
 };
 
 // Pick from the master list (and the athlete's own exercises), or add a custom one.
-export function ExercisePickerSheet({ visible, onClose, onPick }: ExercisePickerSheetProps) {
+export function ExercisePickerSheet({ visible, onClose, onPick, sparing }: ExercisePickerSheetProps) {
+  const limitations = useLimitations();
   const all = useExercises();
   const recentIds = useRecentExerciseIds();
   const [query, setQuery] = useState('');
@@ -44,7 +49,7 @@ export function ExercisePickerSheet({ visible, onClose, onPick }: ExercisePicker
   // group go under "Other".
   const groups = useMemo(() => {
     const names: string[] = [...MUSCLE_GROUPS, 'Other'];
-    return names
+    const built = names
       .map((name) => ({
         name,
         items: matches.filter((e) =>
@@ -54,7 +59,8 @@ export function ExercisePickerSheet({ visible, onClose, onPick }: ExercisePicker
         ),
       }))
       .filter((g) => g.items.length > 0);
-  }, [matches]);
+    return orderBySparing(built, sparing ? limitations : []);
+  }, [matches, sparing, limitations]);
 
   const close = () => {
     setQuery('');
@@ -120,7 +126,7 @@ export function ExercisePickerSheet({ visible, onClose, onPick }: ExercisePicker
       {groups.map((group) => (
         <View key={group.name} style={styles.group}>
           <Txt variant="overline" color="textSecondary">
-            {group.name}
+            {group.sparing ? `${group.name} · ${group.sparing.toLowerCase()}` : group.name}
           </Txt>
           {group.items.map((e) => (
             <ExerciseRow

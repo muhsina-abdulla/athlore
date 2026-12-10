@@ -18,8 +18,7 @@ export default function AskScreen() {
           <View style={styles.flex}>
             <Txt variant="label">Ask about your training</Txt>
             <Txt variant="caption" color="textSecondary">
-              What you learned, what your coach keeps saying, how you are progressing. Answers come from
-              your own logs.
+              Answers from your own logs.
             </Txt>
           </View>
           <Icon name="chevron-right" />

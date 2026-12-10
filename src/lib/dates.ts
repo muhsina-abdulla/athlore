@@ -41,6 +41,12 @@ export function formatDay(key: string): string {
   });
 }
 
+// For the middle of a sentence ("Since today"): the relative words go lower-case.
+export function formatDayInline(key: string): string {
+  const day = formatDay(key);
+  return day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day;
+}
+
 export function formatLongDay(key: string): string {
   return fromDateKey(key).toLocaleDateString('en-US', {
     weekday: 'long',

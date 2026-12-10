@@ -115,7 +115,8 @@ export function ConsistencyGrid({ sessionsByDay, today }: Props) {
             <View style={styles.monthRow} />
             {ROWS.map((name, i) => (
               <View key={i} style={{ height: cell, justifyContent: 'center' }}>
-                <Txt variant="micro" color="textTertiary">
+                {/* Fixed-size squares set the row height, so these tiny labels don't scale. */}
+                <Txt variant="micro" color="textTertiary" maxFontSizeMultiplier={1} numberOfLines={1}>
                   {name}
                 </Txt>
               </View>
@@ -124,7 +125,7 @@ export function ConsistencyGrid({ sessionsByDay, today }: Props) {
           {weeks.map((weekStart, wi) => (
             <View key={weekStart} style={styles.week}>
               <View style={[styles.monthRow, { width: cell }]}>
-                <Txt variant="micro" color="textTertiary" numberOfLines={1} style={[styles.month, { width: cell * 3 }]}>
+                <Txt variant="micro" color="textTertiary" maxFontSizeMultiplier={1} numberOfLines={1} style={[styles.month, { width: cell * 3 }]}>
                   {monthLabel(weekStart, wi > 0 ? weeks[wi - 1] : null)}
                 </Txt>
               </View>

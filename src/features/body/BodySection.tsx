@@ -4,13 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, Txt } from '@/components/ui';
 import { LimitationSheet } from '@/features/body/LimitationSheet';
 import { useLimitations, type Limitation } from '@/features/body/queries';
-import { formatDay } from '@/lib/dates';
+import { formatDay, formatDayInline } from '@/lib/dates';
 import { space } from '@/theme/tokens';
 
 function LimitationCard({ item, onPress }: { item: Limitation; onPress: () => void }) {
   const meta = item.endedOn
-    ? `${formatDay(item.since)} – ${formatDay(item.endedOn)}`
-    : `Since ${formatDay(item.since)}`;
+    ? `${formatDay(item.since)} – ${formatDayInline(item.endedOn)}`
+    : `Since ${formatDayInline(item.since)}`;
   return (
     <Card onPress={onPress} accessibilityLabel={`Edit ${item.area}`}>
       <Txt variant="label" color={item.endedOn ? 'textSecondary' : 'text'}>

@@ -34,7 +34,7 @@ export function PlansSection() {
       {plans.length === 0 ? (
         <View style={styles.empty}>
           <Txt variant="bodySm" color="textSecondary">
-            Plan a session, tick it off as you train, then turn it into a log entry.
+            Plan a session and tick it off as you train.
           </Txt>
           <Button title="New plan" variant="secondary" icon="add" onPress={() => setCreating(true)} />
         </View>

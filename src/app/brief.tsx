@@ -7,21 +7,15 @@ import { EmptyState } from '@/components/EmptyState';
 import { Card, Chip, SectionTitle, StackScreen, Txt } from '@/components/ui';
 import { useLimitations } from '@/features/body/queries';
 import { useBrief, useTrainedCategories, type BriefEntry } from '@/features/brief/queries';
-import { formatDay } from '@/lib/dates';
+import { formatDay, formatDayInline } from '@/lib/dates';
 import { space } from '@/theme/tokens';
 
-function Entries({ entries, empty }: { entries: BriefEntry[]; empty: string }) {
-  if (entries.length === 0) {
-    return (
-      <Card>
-        <Txt variant="bodySm" color="textSecondary">
-          {empty}
-        </Txt>
-      </Card>
-    );
-  }
+// One titled list of quoted entries; nothing at all when there are none.
+function Entries({ title, entries }: { title: string; entries: BriefEntry[] }) {
+  if (entries.length === 0) return null;
   return (
-    <>
+    <View style={styles.section}>
+      <SectionTitle title={title} />
       {entries.map((e) => (
         <Card key={e.sessionId} onPress={() => router.push(`/session/${e.sessionId}`)} accessibilityLabel="Open session">
           <Txt variant="caption" color="textSecondary">
@@ -32,7 +26,7 @@ function Entries({ entries, empty }: { entries: BriefEntry[]; empty: string }) {
           </Txt>
         </Card>
       ))}
-    </>
+    </View>
   );
 }
 
@@ -64,7 +58,7 @@ export default function BriefScreen() {
             </Txt>
             <Txt variant="caption" color="textSecondary">
               {brief.lastTrained
-                ? `Quoted from your recent sessions. Last trained ${formatDay(brief.lastTrained)}.`
+                ? `Quoted from your recent sessions. Last trained ${formatDayInline(brief.lastTrained)}.`
                 : 'Quoted from your recent sessions.'}
             </Txt>
           </View>
@@ -82,20 +76,15 @@ export default function BriefScreen() {
             </View>
           ) : null}
 
-          <View style={styles.section}>
-            <SectionTitle title="Coach feedback" />
-            <Entries entries={brief.coachFeedback} empty="No coach feedback recorded for this category yet." />
-          </View>
+          <Entries title="Coach feedback" entries={brief.coachFeedback} />
+          <Entries title="To improve" entries={brief.toImprove} />
+          <Entries title="Recent techniques" entries={brief.techniques} />
 
-          <View style={styles.section}>
-            <SectionTitle title="To improve" />
-            <Entries entries={brief.toImprove} empty="Nothing noted to improve in this category yet." />
-          </View>
-
-          <View style={styles.section}>
-            <SectionTitle title="Recent techniques" />
-            <Entries entries={brief.techniques} empty="No techniques recorded for this category yet." />
-          </View>
+          {brief.coachFeedback.length + brief.toImprove.length + brief.techniques.length === 0 ? (
+            <Txt variant="bodySm" color="textSecondary">
+              Nothing recorded for this category yet.
+            </Txt>
+          ) : null}
         </>
       )}
     </StackScreen>
