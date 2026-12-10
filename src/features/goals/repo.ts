@@ -94,16 +94,23 @@ export async function updateMilestone(id: string, input: MilestoneInput): Promis
   const title = input.title.trim();
   if (title === '') return;
   const now = new Date();
+  const criteria =
+    input.kind === 'measurable' && input.criteria ? serializeCriteria(input.criteria) : null;
   db.transaction((tx) => {
+    const before = tx
+      .select({ kind: milestones.kind, criteria: milestones.criteria })
+      .from(milestones)
+      .where(eq(milestones.id, id))
+      .get();
+    // Changing what a milestone asks for reopens it; the next evaluation decides again.
+    // A new title alone keeps a finished milestone finished.
+    const reopen = !before || before.kind !== input.kind || before.criteria !== criteria;
     tx.update(milestones)
       .set({
         title,
         kind: input.kind,
-        criteria:
-          input.kind === 'measurable' && input.criteria ? serializeCriteria(input.criteria) : null,
-        // Changing what a milestone asks for reopens it; the next evaluation decides again.
-        completedAt: null,
-        completedBy: null,
+        criteria,
+        ...(reopen ? { completedAt: null, completedBy: null } : {}),
         updatedAt: now,
       })
       .where(eq(milestones.id, id))

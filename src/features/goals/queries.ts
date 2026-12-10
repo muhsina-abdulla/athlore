@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useMemo } from 'react';
 
 import { db } from '@/db/client';
 import { categories, goals, milestoneSessions, milestones, sessions } from '@/db/schema';
@@ -72,7 +73,10 @@ export function useMilestones(): MilestoneItem[] {
       .where(and(isNull(milestones.deletedAt), isNull(goals.deletedAt), isNull(goals.archivedAt)))
       .orderBy(asc(milestones.position), asc(milestones.createdAt)),
   );
-  return data.map(({ criteria, ...row }) => ({ ...row, criteria: parseCriteria(criteria) }));
+  return useMemo(
+    () => data.map(({ criteria, ...row }) => ({ ...row, criteria: parseCriteria(criteria) })),
+    [data],
+  );
 }
 
 // How far along a milestone is. Skill milestones are done or not; measurable ones
@@ -105,7 +109,7 @@ export function useCategoryNames(): Map<string, string> {
   const { data } = useLiveQuery(
     db.select({ id: categories.id, name: categories.name }).from(categories),
   );
-  return new Map(data.map((c) => [c.id, c.name]));
+  return useMemo(() => new Map(data.map((c) => [c.id, c.name])), [data]);
 }
 
 // ---------- Sessions linked to a milestone ----------
