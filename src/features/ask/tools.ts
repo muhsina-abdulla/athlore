@@ -5,9 +5,7 @@
 // Sessions are shown to the model as short refs ("s1", "s2") instead of UUIDs: cheaper,
 // and the model cannot mistype them. `Refs` maps them back.
 import { and, asc, desc, eq, inArray, isNull, like } from 'drizzle-orm';
-import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 
-import * as schema from '@/db/schema';
 import {
   categories,
   exerciseSets,
@@ -26,6 +24,12 @@ import {
   trendText,
   type ExerciseSetFact,
 } from '@/features/analytics/exerciseHistory';
+import {
+  joinStatFacts,
+  statSessionsQuery,
+  statTypesQuery,
+  type SchemaDb,
+} from '@/features/analytics/factQueries';
 import { computeStats, type RangeKey, type StatFact } from '@/features/analytics/stats';
 import {
   describeCriteria,
@@ -36,7 +40,7 @@ import {
 import { buildHistoryWhere } from '@/features/sessions/historyFilter';
 
 // Any Drizzle SQLite database with this schema: the phone's (expo-sqlite) or a test one.
-export type AskDb = BaseSQLiteDatabase<'sync', any, typeof schema>;
+export type AskDb = SchemaDb;
 
 export class Refs {
   private byId = new Map<string, string>();
@@ -239,27 +243,7 @@ function getSessions(args: Record<string, unknown>, ctx: ToolContext): string {
 }
 
 function statFacts(db: AskDb): StatFact[] {
-  const rows = db
-    .select({
-      id: sessions.id,
-      trainingDate: sessions.trainingDate,
-      categoryName: categories.name,
-      durationMinutes: sessions.durationMinutes,
-      rating: sessions.rating,
-    })
-    .from(sessions)
-    .leftJoin(categories, eq(categories.id, sessions.categoryId))
-    .where(isNull(sessions.deletedAt))
-    .orderBy(asc(sessions.trainingDate))
-    .all();
-  const assigned = db
-    .select({ sessionId: sessionTypeAssignments.sessionId, name: sessionTypes.name })
-    .from(sessionTypeAssignments)
-    .innerJoin(sessionTypes, eq(sessionTypes.id, sessionTypeAssignments.sessionTypeId))
-    .all();
-  const byId = new Map<string, string[]>();
-  for (const a of assigned) byId.set(a.sessionId, [...(byId.get(a.sessionId) ?? []), a.name]);
-  return rows.map((r) => ({ ...r, typeNames: byId.get(r.id) ?? [] }));
+  return joinStatFacts(statSessionsQuery(db).all(), statTypesQuery(db).all());
 }
 
 function getStats(args: Record<string, unknown>, ctx: ToolContext): string {

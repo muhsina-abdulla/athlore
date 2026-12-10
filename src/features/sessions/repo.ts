@@ -152,7 +152,21 @@ export async function createSessionType(name: string): Promise<string> {
     .from(sessionTypes)
     .where(sql`lower(${sessionTypes.name}) = lower(${trimmed})`)
     .limit(1);
-  if (existing[0]) return existing[0].id;
+  const found = existing[0];
+  if (found) {
+    // A removed type with this name comes back, like a removed category does.
+    if (found.deletedAt) {
+      const restoredId = found.id;
+      db.transaction((tx) => {
+        tx.update(sessionTypes)
+          .set({ deletedAt: null, updatedAt: new Date() })
+          .where(eq(sessionTypes.id, restoredId))
+          .run();
+        enqueue(tx, 'session_type', restoredId);
+      });
+    }
+    return found.id;
+  }
   const id = newId();
   const now = new Date();
   db.transaction((tx) => {
