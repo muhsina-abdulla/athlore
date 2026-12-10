@@ -51,3 +51,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Parallel agent worktrees
+.claude/worktrees/
