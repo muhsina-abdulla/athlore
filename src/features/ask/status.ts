@@ -3,9 +3,10 @@ import { create } from 'zustand';
 import type { AskStatus } from '../../../supabase/functions/ask/core';
 import type { AskOutcome } from './loop';
 
-// What the screen last learned about the AI. Starts as "unknown, assume available".
+// What the screen last learned about the AI. Starts as "unknown" (no line shown) until the
+// first answer, so it never claims the AI is available before anything is known.
 export type AiState = {
-  status: AskStatus | 'offline';
+  status: AskStatus | 'offline' | 'unknown';
   resetAt: string | null;
   // Epoch ms when a busy status clears.
   retryAt: number | null;
@@ -17,7 +18,7 @@ export type AiState = {
 type Store = AiState & { apply: (outcome: AskOutcome) => void };
 
 export const useAiStatus = create<Store>((set) => ({
-  status: 'ok',
+  status: 'unknown',
   resetAt: null,
   retryAt: null,
   usedToday: null,
@@ -51,6 +52,8 @@ export function statusLine(s: AiState, now: number = Date.now()): string {
       const secs = s.retryAt ? Math.max(1, Math.ceil((s.retryAt - now) / 1000)) : null;
       return secs ? `AI busy, try again in ${secs} s` : 'AI busy, try again shortly';
     }
+    case 'unknown':
+      return '';
     case 'offline':
       return 'Offline';
     case 'not_signed_in':

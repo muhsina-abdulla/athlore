@@ -1,4 +1,4 @@
-import { asc } from 'drizzle-orm';
+import { asc, isNotNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo } from 'react';
 
@@ -42,5 +42,7 @@ export function saveAnswer(blocks: AnswerBlock[]): void {
 }
 
 export function clearChat(): void {
-  db.delete(askMessages).run();
+  // A WHERE clause on purpose: SQLite skips change notifications for a bare DELETE (the
+  // truncate optimisation), so the live chat list would not refresh.
+  db.delete(askMessages).where(isNotNull(askMessages.id)).run();
 }

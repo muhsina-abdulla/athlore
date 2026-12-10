@@ -2,25 +2,27 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { LiftingBotIcon } from '@/components/LiftingBotIcon';
 import { Card, Icon, SectionTitle, TabScreen, Txt } from '@/components/ui';
 import { PlansSection } from '@/features/plans/PlansSection';
-import { space } from '@/theme/tokens';
+import { size, space } from '@/theme/tokens';
 
-// "What should I know or do next?" The AI chat and planner arrive in later steps (see
-// docs/roadmap.md, Phases 5 and 6). Until then this tab holds what works without AI.
+// "What should I know or do next?" The AI chat (ask-chat), plans and the before-class brief.
+// Plans and the brief work without AI; the chat needs the ask Edge Function (docs/ai-and-planning.md).
 export default function AskScreen() {
   return (
     <TabScreen title="Ask">
-      <Card>
+      <Card onPress={() => router.push('/ask-chat')} accessibilityLabel="Ask about your training">
         <View style={styles.row}>
-          <Icon name="cloud-off" />
+          <LiftingBotIcon size={size.iconLg} color="accent" />
           <View style={styles.flex}>
-            <Txt variant="label">{"AI isn't connected yet"}</Txt>
+            <Txt variant="label">Ask about your training</Txt>
             <Txt variant="caption" color="textSecondary">
-              Asking about your training and planning sessions will appear here. Everything else in the app
-              works without it.
+              What you learned, what your coach keeps saying, how you are progressing. Answers come from
+              your own logs.
             </Txt>
           </View>
+          <Icon name="chevron-right" />
         </View>
       </Card>
 
