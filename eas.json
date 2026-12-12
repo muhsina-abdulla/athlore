@@ -10,6 +10,13 @@
         "buildType": "apk"
       }
     },
-    "production": {}
+    "production": {},
+    "ios-simulator": {
+      "extends": "preview",
+      "environment": "preview",
+      "ios": {
+        "simulator": true
+      }
+    }
   }
 }
