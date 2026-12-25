@@ -12,7 +12,7 @@ Athlore brings my training journal, progress tracking, analytics, milestones, an
 
 The goal is not just to record that I trained. I want to understand how I train, how I am progressing, and what my training history can tell me.
 
-## Why Iam building it
+## Why I am building it
 
 I originally logged my MMA sessions using a Google Form, with the responses collected in a spreadsheet.
 
@@ -100,6 +100,10 @@ The project is currently being built with React Native, Expo, and TypeScript. Th
 - TypeScript
 
 The technology choices may evolve as the project develops.
+
+## How it is built
+
+Built with AI coding tools: I scoped the features, made the design decisions and reviewed the code. The product ideas, the data I track and what the app should feel like are mine; AI tools wrote much of the implementation under that direction.
 
 ## Getting started
 
